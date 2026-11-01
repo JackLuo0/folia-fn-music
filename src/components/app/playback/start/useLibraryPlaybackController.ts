@@ -965,7 +965,8 @@ export function useLibraryPlaybackController({
             }
 
             // 服务器上可能本来就没有封面（飞牛没刮到图、文件没内嵌图）：把在线匹配先挂起来，让它和下面的
-            // 歌词搜索并行，起播时再收结果——不并行的话它会把起播往后拖。
+            // 歌词搜索并行；结果等画面出来之后再收（见下面的 pendingCoverMatch），所以它既不挡起播，
+            // 也不会因为一两秒没回来就被丢掉。
             // 封面匹配不受「自动使用最佳歌词」开关影响：那开关管的是歌词，用户关掉歌词自动匹配不代表
             // 愿意对着一个空封面框；这里只在完全没有封面时补一张，找到就缓存，之后不再请求。
             const carrierMeta = getProviderSongMetadata(navidromeSong);
@@ -976,7 +977,7 @@ export function useLibraryPlaybackController({
                     artist: carrierArtist,
                     album: carrierMeta.album?.name,
                     durationMs: carrierMeta.durationMs,
-                })
+                }).catch(() => null)
                 : null;
 
             if (!nextLyrics) {
@@ -1129,19 +1130,9 @@ export function useLibraryPlaybackController({
                     || (config && !carrierAddressed ? navidromeApi.getCoverArtUrl(config, navidromeId) : undefined);
             }
 
-            // 收上面并行挂起的那次在线匹配：找到就顺手记进匹配缓存，这首下回不用再找。
-            // 没找到（没网 / 没有像样的候选）就安静地保持无封面，不影响播放。
-            if (!coverUrl && coverMatchPromise) {
-                const matchedCover = await coverMatchPromise;
-                if (matchedCover) {
-                    coverUrl = matchedCover.coverUrl;
-                    await saveToCache(getNavidromeMatchCacheKey(navidromeSong), {
-                        ...(matchData ?? {}),
-                        matchedCoverUrl: coverUrl,
-                        useOnlineCover: true,
-                    });
-                }
-            }
+            // 上面挂起的那次在线匹配不在这里 await：它只决定一张图，不该把起播往后拖，也不该因为
+            // 一两秒没回来就被丢掉。结果等画面出来之后再收（见下面的 setManagedCachedCoverUrl）。
+            const pendingCoverMatch = !coverUrl ? coverMatchPromise : null;
             if (givesUp()) return;
 
             // The HiFi route also takes the file's format from the server's record: its signal path shows it.
@@ -1171,6 +1162,23 @@ export function useLibraryPlaybackController({
             showSong(unifiedSong);
             shown = true;
             setManagedCachedCoverUrl(coverUrl ?? null);
+            // 画面已经出来了才收在线匹配的结果：命中就把封面补上去（图晚一两秒出现，好过起播卡住），
+            // 顺手记进匹配缓存，这首下回不用再找。没命中就安静地留着空封面。
+            if (pendingCoverMatch) {
+                void pendingCoverMatch.then(async (matchedCover) => {
+                    if (!matchedCover || givesUp()) return;
+                    setManagedCachedCoverUrl(matchedCover.coverUrl);
+                    try {
+                        await saveToCache(getNavidromeMatchCacheKey(navidromeSong), {
+                            ...(matchData ?? {}),
+                            matchedCoverUrl: matchedCover.coverUrl,
+                            useOnlineCover: true,
+                        });
+                    } catch {
+                        // 缓存写不进就算了：下次播放会再匹配一次。
+                    }
+                }).catch(() => undefined);
+            }
             if (onHifi) {
                 // No blob URL plays on this route: the one a local song before left is handed over now.
                 retireBlobUrl(blobUrlRef.current);

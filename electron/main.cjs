@@ -6095,6 +6095,34 @@ async function setMainWindowTransparentModeFromRemote(enabled) {
   return setMainWindowTransparentMode(enabled, handoff);
 }
 
+// Local music backends: the NetEase router, the QQ API server, the stage server, the OBS browser
+// source and the lyric service. They are started after the window is visible, because each of them
+// reads/unpacks files and binds a port — work that used to delay the first frame. Every failure is
+// logged and swallowed here: a backend that cannot start must break its own feature, never the UI.
+async function startMusicBackends() {
+  void neteaseBackend.start();
+  try {
+    await qqBackend.start();
+  } catch (error) {
+    console.warn('[QQ] Failed to start the QQ Music API during app startup', error);
+  }
+  try {
+    await stageApi.startStageServerIfNeeded();
+  } catch (error) {
+    console.error('[Stage] Failed to start stage server during app startup', error);
+  }
+  try {
+    await startObsBrowserSourceServerIfNeeded();
+  } catch (error) {
+    console.error('[OBS] Failed to start browser source server during app startup', error);
+  }
+  try {
+    await lyricApi.start();
+  } catch (error) {
+    console.error('[Lyric] Failed to start the lyric API during app startup', error);
+  }
+}
+
 app.whenReady().then(async () => {
   applyTileMemoryBudget(app, screen);
   const startupResult = await mainProcessStartupPromise;
@@ -6148,13 +6176,11 @@ app.whenReady().then(async () => {
   localCoverAssetStore.registerProtocolHandler(protocol, electronNet);
   protocol.handle(YTM_AUDIO_SCHEME, request => ytmApiBridge.handleAudioRequest(request));
   protocol.handle(SPOTIFY_AUDIO_SCHEME, request => spotifyApiBridge.handleAudioRequest(request));
-  // Transcode fallback is an optional degradation path; a failure preparing it must never keep
-  // the rest of this handler, createWindow() included, from running.
-  try {
-    await transcodeService.initialize();
-  } catch (error) {
+  // Transcode fallback is an optional degradation path: preparing it sweeps the cache directory, so
+  // it runs alongside the window instead of in front of it. A failure here only costs the fallback.
+  void transcodeService.initialize().catch((error) => {
     console.warn('[TranscodeFallback] Initialization failed; playback fallback is unavailable', error);
-  }
+  });
 
   session.defaultSession.on('file-system-access-restricted', (event, details, callback) => {
     if (details.isDirectory) {
@@ -6179,22 +6205,10 @@ app.whenReady().then(async () => {
   });
 
   setupAutoUpdater();
-  // Not awaited: this performs network round trips (xeapi key, anonymous token) that used to keep
-  // the window from appearing at all on a slow or blocked route. Status reaches the renderer over
-  // netease-api-status-changed, and get-netease-port reports null until the server is listening.
-  void neteaseBackend.start();
-  await qqBackend.start();
-  try {
-    await stageApi.startStageServerIfNeeded();
-  } catch (error) {
-    console.error('[Stage] Failed to start stage server during app startup', error);
-  }
-  try {
-    await startObsBrowserSourceServerIfNeeded();
-  } catch (error) {
-    console.error('[OBS] Failed to start browser source server during app startup', error);
-  }
-  await lyricApi.start();
+  // The music backends are started AFTER the window exists (see startMusicBackends below). They read
+  // and unpack files off disk and bind local ports; requiring the QQ API package alone costs tens of
+  // seconds on a machine with an antivirus scanning every read, and awaiting it here left the window
+  // hidden behind a splash until it finished — which reads as "the app is stuck".
   ensureTray();
   // macOS wallpaper: create the controller once userData is available and recover a Dock left
   // auto-hidden by a crashed wallpaper session. Recovery is enqueued FIRST on the Dock op queue
@@ -6209,6 +6223,10 @@ app.whenReady().then(async () => {
   }
   createWindow();
   focusMainWindow();
+  // Started only once the window is on screen. Each backend reports readiness to the renderer through
+  // its own status channel (netease-api-status-changed, qq-api-status-changed), so a player that
+  // opens a second before the port is bound is fine — a player that never opens is not.
+  void startMusicBackends();
   if (process.env.FOLIA_PENDING_DESKTOP_LYRIC === '1') {
     delete process.env.FOLIA_PENDING_DESKTOP_LYRIC;
     if (!isWallpaperModeEnabled()) {

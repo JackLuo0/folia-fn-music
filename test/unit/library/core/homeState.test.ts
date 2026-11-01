@@ -22,7 +22,7 @@ const node = (path: string): LibraryDirectoryNode => ({
 
 describe('home directory key and hidden scope', () => {
     it('keys online lists by provider and tab (the playlist tab reads as playlists)', () => {
-        const base = { providerId: 'p', localSection: 'folders', navidromeSection: 'albums' };
+        const base = { providerId: 'p', localSection: 'folders', navidromeSection: 'albums', fnosSection: 'albums' };
         expect(resolveHomeDirectoryKey({ ...base, tab: 'playlist' })).toBe('home:online:p:playlists');
         expect(resolveHomeDirectoryKey({ ...base, tab: 'albums' })).toBe('home:online:p:albums');
         expect(resolveHomeDirectoryKey({ ...base, tab: 'radio' })).toBe('home:online:p:radio');

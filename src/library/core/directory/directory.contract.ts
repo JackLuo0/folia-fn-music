@@ -149,7 +149,7 @@ export type LibraryDirectoryNodeSelectionTarget = 'none' | 'direct' | 'all';
  * 隐藏项的作用域：在线按 provider 分（`online:${providerId}`），本地曲库一个、Navidrome 一个；
  * `default` 是没声明作用域的目录的兜底。同一个 id 在不同作用域互不影响。
  */
-export type LibraryHiddenScope = `online:${string}` | 'local' | 'navidrome' | 'default';
+export type LibraryHiddenScope = `online:${string}` | 'local' | 'navidrome' | 'fnos' | 'default';
 
 /**
  * 隐藏表：作用域 → 隐藏的条目 id（按隐藏的先后）。就是 localStorage `hidden_grid_playlists` 里存的格式；
@@ -170,7 +170,8 @@ export type LibraryDirectoryVisibilityMode = 'browse' | 'manage' | 'manage-hidde
 export type LibraryDirectoryRef =
     | { source: 'local'; section: string }
     | { source: 'online'; providerId: string; section: string }
-    | { source: 'navidrome'; section: string };
+    | { source: 'navidrome'; section: string }
+    | { source: 'fnos'; section: string };
 
 /**
  * 目录的浏览会话（core/directory/useLibraryDirectorySessionStore）：筛选词、批选、隐藏视图。按目录 key 分开，

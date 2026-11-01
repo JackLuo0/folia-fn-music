@@ -5,26 +5,29 @@ import { canSwitchToProviderDirectly } from '../../../library/core/account/onlin
 import { resolveActiveProviderId } from '../../../library/core/account/accountRules';
 import { omni } from '../../../services/onlineMusic/omni';
 import { getNavidromeConfig } from '../../../services/navidromeService';
+import { isFnosEnabled, subscribeFnosEnabled } from '../../../services/fnosMusicService';
 import { useOnlineProviderAccountStore } from '../../../stores/useOnlineProviderAccountStore';
 import { useLibraryStore } from '../../../stores/useLibraryStore';
 
 // src/components/app/search/searchSources.ts
 // 搜索页列出哪些来源：当前在线平台，加上已经登录的、不需要登录的在线平台；本地曲库里有歌才列本地，Navidrome
-// 开着并且填好了服务器才列它。没登录的在线平台不列（搜到了也放不了它的歌）。
+// 开着并且填好了服务器才列它，飞牛音乐则看连接开关（与首页页签同一个标志）。没登录的在线平台不列（搜到了也放不了它的歌）。
 
 type SearchSourceAvailability = {
     providers: readonly ProviderAccountSummary[];
     activeProviderId: OnlineProviderId;
     hasLocalSongs: boolean;
     navidromeReady: boolean;
+    fnosEnabled: boolean;
 };
 
-/** 按上面的规则排出来源：当前平台在最前，其余在线平台按注册顺序，然后本地、Navidrome。 */
+/** 按上面的规则排出来源：当前平台在最前，其余在线平台按注册顺序，然后本地、Navidrome、飞牛音乐。 */
 export const resolveSearchSources = ({
     providers,
     activeProviderId,
     hasLocalSongs,
     navidromeReady,
+    fnosEnabled,
 }: SearchSourceAvailability): SearchSource[] => {
     const others = providers
         .filter(provider => provider.providerId !== activeProviderId
@@ -36,6 +39,7 @@ export const resolveSearchSources = ({
         ...others,
         ...(hasLocalSongs ? ['local' as const] : []),
         ...(navidromeReady ? ['navidrome' as const] : []),
+        ...(fnosEnabled ? ['fnos' as const] : []),
     ];
 };
 
@@ -59,6 +63,8 @@ export const useSearchSources = (hasLocalSongs: boolean): { sources: SearchSourc
         .map(([providerId, account]) => `${providerId}:${account.status}`)
         .join('|'));
     const navidromeEnabled = useLibraryStore(state => state.navidromeEnabled);
+    // 飞牛音乐的连接开关存在服务层的外部 store 里，与首页页签用的是同一个。
+    const fnosEnabled = useSyncExternalStore(subscribeFnosEnabled, isFnosEnabled);
     const registryVersion = useSyncExternalStore(subscribeProviders, getProviderRegistryVersion);
     // Read on every render: saving or clearing the server settings writes no store, so nothing would tell a memo.
     const navidromeReady = isNavidromeReady(navidromeEnabled);
@@ -73,9 +79,10 @@ export const useSearchSources = (hasLocalSongs: boolean): { sources: SearchSourc
                 activeProviderId,
                 hasLocalSongs,
                 navidromeReady,
+                fnosEnabled,
             }),
         };
     // signIns 与 registryVersion 只为在它们变了时重读摘要。
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [signIns, hasLocalSongs, navidromeReady, registryVersion, storedProviderId]);
+    }, [signIns, hasLocalSongs, navidromeReady, fnosEnabled, registryVersion, storedProviderId]);
 };

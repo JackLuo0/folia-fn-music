@@ -15,6 +15,7 @@ export const releaseLibraryHomeResources = (resources: LibraryHomeResources): vo
     resources.favoriteAlbums.setOwner(null);
     resources.radioFeed.setOwner(null);
     resources.navidromeOverview.invalidate();
+    resources.fnosOverview.invalidate();
     resources.localDirectoryTrees.invalidate();
 };
 
@@ -26,5 +27,6 @@ export const invalidateLeftHomeTab = (
 ): void => {
     if (previous === next) return;
     if (previous === 'navidrome') resources.navidromeOverview.invalidate();
+    if (previous === 'fnos') resources.fnosOverview.invalidate();
     if (previous === 'local') resources.localDirectoryTrees.invalidate();
 };

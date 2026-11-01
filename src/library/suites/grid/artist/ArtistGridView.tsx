@@ -1410,7 +1410,9 @@ const ArtistGridView: React.FC<ArtistGridViewProps> = ({
                     // 失败用集合页同一句文案（「加载失败：…」），重试在右上角的按钮上。
                     <div className="opacity-40 text-sm">
                         {t('playlist.loadFailed', {
-                            error: loadError === 'source-unavailable' ? t('search.sourceNavidrome') : (collection.name || ''),
+                            error: loadError === 'source-unavailable'
+                                ? (collection.source === 'fnos' ? t('fnos.title', 'fnOS Music') : t('search.sourceNavidrome'))
+                                : (collection.name || ''),
                         })}
                     </div>
                 ) : gridItems.length === 0 ? (

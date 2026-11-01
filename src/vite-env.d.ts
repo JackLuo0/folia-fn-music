@@ -983,6 +983,10 @@ declare global {
         operation: ElectronKugouOperation,
         params?: Record<string, string | number | boolean | undefined>,
       ) => Promise<unknown>;
+      fnosRequest: (
+        operation: string,
+        params?: Record<string, unknown>,
+      ) => Promise<import('./services/fnosMusicService').FnosBridgeResult>;
       getQqPort: () => Promise<number | null>;
       getQqApiStatus: () => Promise<ElectronQqApiStatus>;
       onQqApiStatusChanged: (callback: (status: ElectronQqApiStatus) => void) => () => void;

@@ -11,7 +11,7 @@ import type {
 // 原先定义在 components/app/home/gridViewCollectionAdapters.ts，store 为了拿类型不得不反向依赖组件目录；
 // 放到 types 之后，组件、store、Library Core 都从这里取；R1 起随 Library Core 归到 core（原 src/types/libraryCollection.ts，现 core/collection/collection.contract.ts）。
 
-export type GridViewCollectionSource = 'online' | 'local' | 'navidrome';
+export type GridViewCollectionSource = 'online' | 'local' | 'navidrome' | 'fnos';
 
 /**
  * 根集合从哪里打开（导航栈的 origin）：首页卡片、搜索结果、播放器面板。返回到底时落回这里；
@@ -19,6 +19,7 @@ export type GridViewCollectionSource = 'online' | 'local' | 'navidrome';
  */
 export type CollectionNavigationOrigin = 'home' | 'search' | 'player';
 export type NavidromeGridViewCollectionType = 'album' | 'playlist' | 'artist' | 'random' | 'favorites';
+export type FnosGridViewCollectionType = 'album' | 'playlist' | 'artist' | 'favorites' | 'genre' | 'all-tracks';
 
 export interface BaseGridViewCollectionDescriptor {
     source: GridViewCollectionSource;
@@ -76,10 +77,18 @@ export interface OnlineGridViewCollectionDescriptor extends BaseGridViewCollecti
     raw?: any;
 }
 
+export interface FnosGridViewCollectionDescriptor extends BaseGridViewCollectionDescriptor {
+    source: 'fnos';
+    type: FnosGridViewCollectionType;
+    id: string;
+    isVirtual?: boolean;
+}
+
 export type GridViewCollectionDescriptor =
     | OnlineGridViewCollectionDescriptor
     | LocalGridViewCollectionDescriptor
-    | NavidromeGridViewCollectionDescriptor;
+    | NavidromeGridViewCollectionDescriptor
+    | FnosGridViewCollectionDescriptor;
 
 /** 与渲染形态无关的名字；新代码用它，旧的 GridView* 名字保留作兼容。 */
 export type LibraryCollectionDescriptor = GridViewCollectionDescriptor;
@@ -96,4 +105,4 @@ export type CollectionNavigationSnapshot = {
 /** 判定集合身份需要的最少字段：在线集合必须带 provider。 */
 export type LibraryCollectionIdentity =
     | Pick<OnlineGridViewCollectionDescriptor, 'source' | 'providerId' | 'type' | 'id'>
-    | Pick<LocalGridViewCollectionDescriptor | NavidromeGridViewCollectionDescriptor, 'source' | 'type' | 'id'>;
+    | Pick<LocalGridViewCollectionDescriptor | NavidromeGridViewCollectionDescriptor | FnosGridViewCollectionDescriptor, 'source' | 'type' | 'id'>;

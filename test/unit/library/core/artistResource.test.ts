@@ -46,6 +46,7 @@ const onlineDeps = () => {
             return reply.promise;
         },
         connectNavidrome: () => null,
+        connectFnos: () => null,
         local: { resolveCoverUrl: () => undefined, toTracks: songs => songs.map(item => song(item.id)), applyCover: track => track },
         t: key => key,
         wait: async () => {},

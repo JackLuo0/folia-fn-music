@@ -94,15 +94,19 @@ const writeServerFormat = (navidromeData: NavidromeSong['navidromeData'], answer
  */
 export const loadNavidromeSongAudio = (config: NavidromeConfig, navidromeSong: NavidromeSong) => {
     const songId = navidromeSong.navidromeData.id;
-    const streamUrl = navidromeApi.getStreamUrl(config, songId);
-    const serverSong = navidromeApi.getSong(config, songId);
+    // fnOS (飞牛) 的曲目走同一个 Navidrome 载体形态，但自带流地址（指向 NAS，鉴权在会话 cookie 里）：
+    // 有现成的 streamUrl 就直接用，不再向 Navidrome 服务器重建地址、也不再向它要 replay gain。
+    const carrierStreamUrl = navidromeSong.navidromeData.streamUrl;
+    const isCarrierAddressed = Boolean(carrierStreamUrl);
+    const streamUrl = isCarrierAddressed ? carrierStreamUrl : navidromeApi.getStreamUrl(config, songId);
+    const serverSong = isCarrierAddressed ? null : navidromeApi.getSong(config, songId);
     return {
         streamUrl,
         /**
          * The stream of the original file, never transcoded by the server: what mpv plays on the
          * HiFi route. Built when asked for. Its query carries the credentials, as `streamUrl`'s does.
          */
-        rawStreamUrl: () => navidromeApi.getStreamUrl(config, songId, 'raw'),
+        rawStreamUrl: () => (isCarrierAddressed ? carrierStreamUrl : navidromeApi.getStreamUrl(config, songId, 'raw')),
         /** Waits for the server's record and writes its replay gain onto the song. */
         takeServerGain: async () => {
             const answered = await serverSong;

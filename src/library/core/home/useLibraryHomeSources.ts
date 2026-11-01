@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useShallow } from 'zustand/react/shallow';
 import type { HomeViewTab } from '../../../types';
@@ -14,6 +14,7 @@ import { usePersonalFmCatalog } from '../../../hooks/usePersonalFmCatalog';
 import { selectProviderPersonalFm, usePersonalFmModeStore } from '../../../stores/usePersonalFmModeStore';
 import { getLocalLibraryAvailability } from '../../../services/localLibraryAvailability';
 import { getPersonalFmSelectionLabel } from '../../../services/onlineMusic/fmModes';
+import { isFnosEnabled, subscribeFnosEnabled } from '../../../services/fnosMusicService';
 import { useLibraryAccountProviders } from '../account/useLibraryAccount';
 
 // src/library/core/home/useLibraryHomeSources.ts
@@ -88,12 +89,15 @@ export const useLibraryHomeSources = ({
     }, [online.canUseExplore, setTab, tab]);
 
     const localAvailability = getLocalLibraryAvailability();
+    // 飞牛页签由连接开关决定（services/fnosMusicService 的 enabled 标志，设置里切换）。
+    const fnosEnabled = useSyncExternalStore(subscribeFnosEnabled, isFnosEnabled);
     const tabs = useMemo(() => translateHomeTabs(resolveHomeTabs({
         visibility,
         navidromeEnabled,
+        fnosEnabled,
         online,
         localAvailability: { supported: localAvailability.supported, reason: localAvailability.reason },
-    }), t), [localAvailability.reason, localAvailability.supported, navidromeEnabled, online, t, visibility]);
+    }), t), [fnosEnabled, localAvailability.reason, localAvailability.supported, navidromeEnabled, online, t, visibility]);
 
     const personalFmModeLabel = online.hasPersonalFmModes
         ? getPersonalFmSelectionLabel(personalFmSelection, (key, fallback) => t(key, fallback ?? ''), catalog)

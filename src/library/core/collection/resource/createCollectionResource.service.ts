@@ -7,6 +7,8 @@ import { readOnlineTracksCache, resolveOnlineTracksTargetTime, writeOnlineTracks
 import { createOnlineCollectionResource, type OnlineCollectionResourceDeps } from './onlineCollectionResource.service';
 import { createNavidromeCollectionResource } from './navidromeCollectionResource.service';
 import { resolveNavidromeServerScope } from './navidromeCollectionTracks.service';
+import { createFnosCollectionResource } from './fnosCollectionResource.service';
+import { resolveFnosServerScope } from './fnosCollectionTracks.service';
 import { createStaticCollectionResource } from './staticCollectionResource.service';
 import { loadPreferredDailySongs } from '../dailyRecommendationLoad.service';
 
@@ -43,6 +45,9 @@ export const resolveCollectionResourceKey = (
     if (descriptor.source === 'navidrome') {
         return `${base}|srv:${resolveNavidromeServerScope()}`;
     }
+    if (descriptor.source === 'fnos') {
+        return `${base}|srv:${resolveFnosServerScope()}`;
+    }
     return base;
 };
 
@@ -50,5 +55,6 @@ export const resolveCollectionResourceKey = (
 export const createCollectionResource = (key: string, descriptor: LibraryCollectionDescriptor): CollectionResource => {
     if (descriptor.source === 'online') return createOnlineCollectionResource(key, onlineDeps);
     if (descriptor.source === 'navidrome') return createNavidromeCollectionResource(key);
+    if (descriptor.source === 'fnos') return createFnosCollectionResource(key);
     return createStaticCollectionResource(key, []);
 };

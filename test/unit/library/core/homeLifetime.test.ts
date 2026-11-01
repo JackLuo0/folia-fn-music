@@ -4,6 +4,7 @@ import type { ProviderCollection, ProviderPage } from '@/types/onlineMusic';
 import type { LibraryHomeActionsController, LibraryHomeResources } from '@/library/core/home/homeModel.contract';
 import { createFavoriteAlbumsFeed, createRadioFeed } from '@/library/core/home/online/onlineHomeFeeds.service';
 import { createNavidromeHomeLibrary, type NavidromeHomeLibraryDeps } from '@/library/core/home/navidrome/navidromeHomeLibrary.service';
+import { createFnosHomeLibrary } from '@/library/core/home/fnos/fnosHomeLibrary.service';
 import { createLocalDirectoryTrees } from '@/library/core/directory/localDirectoryTrees.service';
 import { invalidateLeftHomeTab, releaseLibraryHomeResources } from '@/library/core/home/libraryHomeLifetime.service';
 import { attachOnlineHomeFeeds } from '@/library/core/home/online/useLibraryHomeOnlineFeeds';
@@ -40,6 +41,17 @@ const createResources = () => {
         radioFeed: createRadioFeed({ getHomeFeed, songCoverUrl: () => undefined }),
         actions: {} as LibraryHomeActionsController,
         navidromeOverview: createNavidromeHomeLibrary(navidrome),
+        fnosOverview: createFnosHomeLibrary({
+            getConfig: () => null,
+            getAlbums: vi.fn(async () => ({ list: [] })),
+            getPlaylists: vi.fn(async () => ({ list: [] })),
+            getArtists: vi.fn(async () => ({ list: [] })),
+            getPlayHistory: vi.fn(async () => ({ list: [] })),
+            getFavorites: vi.fn(async () => ({ list: [] })),
+            getArtistTracks: vi.fn(async () => ({ list: [] })),
+            getGenres: vi.fn(async () => ({ list: [] })),
+            getTrackTotal: vi.fn(async () => 0),
+        }),
         localDirectoryTrees: createLocalDirectoryTrees({ loadTrees }),
     };
     return { resources, getUserAlbums, getHomeFeed, navidromeAlbums: navidrome.getAlbumList2 as ReturnType<typeof vi.fn>, loadTrees };

@@ -2,6 +2,7 @@ import type { LocalSong, SongResult } from '../../../types';
 import type { SubsonicAlbum, SubsonicArtist, SubsonicSong } from '../../../types/navidrome';
 import type { ProviderCollection, ProviderPage } from '../../../types/onlineMusic';
 import type {
+    LibraryArtistAlbum,
     LibraryArtistAlbumSync,
     LibraryArtistLocalLibrary,
     LibraryArtistResource,
@@ -48,12 +49,19 @@ export type NavidromeArtistSource = {
     toSong(song: SubsonicSong): SongResult;
 };
 
+/** 飞牛的一个已连接的来源：歌手的歌与按专辑分好组的专辑卡一次给齐（资源不碰 service）。 */
+export type FnosArtistSource = {
+    load(artistId: string): Promise<{ topSongs: SongResult[]; albums: LibraryArtistAlbum[]; trackCount: number } | null>;
+};
+
 export type ArtistResourceDeps = {
     getArtistDetail(descriptor: LibraryCollectionDescriptor): Promise<ProviderCollection | null>;
     getArtistSongs(descriptor: LibraryCollectionDescriptor, page: { limit: number; offset: number }): Promise<ProviderPage<SongResult>>;
     getArtistAlbums(descriptor: LibraryCollectionDescriptor, page: { limit: number; offset: number }): Promise<ProviderPage<ProviderCollection>>;
     /** 没有 Navidrome 配置时为 null。 */
     connectNavidrome(): NavidromeArtistSource | null;
+    /** 没有飞牛连接时为 null。 */
+    connectFnos(): FnosArtistSource | null;
     local: {
         resolveCoverUrl(song: LocalSong): string | undefined;
         toTracks(songs: LocalSong[], catalog: LibraryArtistLocalLibrary['catalog']): SongResult[];
@@ -185,6 +193,40 @@ export const createArtistResource = (
         }
     };
 
+    // 飞牛歌手：专辑由 /album/artist-detail/list 分页读完（不再从歌里反推），歌只取第一页供热门歌曲用。
+    const loadFnos = async (ticket: number) => {
+        const fnos = deps.connectFnos();
+        if (!fnos) {
+            commit({ status: 'error', error: 'source-unavailable' });
+            return;
+        }
+        try {
+            const loaded = await fnos.load(String(descriptor.id));
+            if (!isCurrent(ticket)) return;
+            if (!loaded) {
+                commit({ status: 'error', error: 'load-failed' });
+                return;
+            }
+            commit({
+                status: 'ready',
+                detail: {
+                    name: descriptor.name,
+                    // 歌手本身没有头像资源，借用专辑封面：取第一张真有封面的（按名字/年份排在第一的那张未必有图）。
+                    coverUrl: loaded.albums.find(item => item.coverUrl)?.coverUrl,
+                    description: deps.t('fnos.artists') || 'Artists',
+                    trackCount: loaded.trackCount,
+                    albumCount: loaded.albums.length,
+                },
+                topSongs: loaded.topSongs,
+                albums: loaded.albums,
+            });
+        } catch (error) {
+            if (!isCurrent(ticket)) return;
+            report('[ArtistResource] Failed to load fnOS artist', error);
+            commit({ status: 'error', error: 'load-failed' });
+        }
+    };
+
     // 本地歌手：catalog 就绪才派生；未就绪时保持 loading（不是空态）。读不出来的 catalog 不会再来：那时是读失败。
     const deriveLocal = (force = false) => {
         if (!local || !local.catalog.ready) {
@@ -223,7 +265,11 @@ export const createArtistResource = (
             deriveLocal(true);
             return;
         }
-        void (source === 'online' ? loadOnline(ticket) : loadNavidrome(ticket));
+        void (
+            source === 'online' ? loadOnline(ticket)
+            : source === 'fnos' ? loadFnos(ticket)
+            : loadNavidrome(ticket)
+        );
     };
 
     return {

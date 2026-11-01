@@ -16,6 +16,7 @@ import { queueStartsSoFar } from '../../components/app/playback/start/queueStart
 import {
     createLocalGridViewCollection,
     createNavidromeGridViewCollection,
+    createFnosGridViewCollection,
     createOnlineGridViewCollection,
 } from '../../components/app/home/gridViewCollectionAdapters';
 
@@ -107,6 +108,7 @@ export const createLibraryHomePort = (getSurface: () => HomePortSurface): Librar
         describeOnlineCollection: (collection, providerId) => createOnlineGridViewCollection(collection, providerId),
         describeLocalGroup: group => createLocalGridViewCollection(group),
         describeNavidromeCard: (card, type) => createNavidromeGridViewCollection(card, type),
+        describeFnosCard: (card, type) => createFnosGridViewCollection(card, type),
         notify: (notice) => {
             const text = translateHomeMessage(i18n.t, notice.message);
             if (notice.kind === 'alert') {

@@ -239,6 +239,8 @@ const UnifiedPanel: React.FC<UnifiedPanelProps> = ({
 
     const isStage = isStageContext || Boolean(currentSong && (currentSong as any).isStage === true);
     const isNavidrome = currentSong && (currentSong as any).isNavidrome === true;
+    // 飞牛的曲目借 Navidrome 的载体播放，靠 id 前缀认出来：面板上的名字、以及电台页签的称呼都按它分流。
+    const isFnosSong = Boolean(currentSong) && String((currentSong as any).id ?? '').startsWith('fnos-');
     const isLocal = currentSong && !isNavidrome && (((currentSong as any).isLocal === true) || Boolean((currentSong as any).localRef?.songId));
     const playbackSourceRef = currentSong ? getPlaybackSourceRef(currentSong) : null;
     const isOnline = playbackSourceRef?.kind === 'online';
@@ -252,8 +254,9 @@ const UnifiedPanel: React.FC<UnifiedPanelProps> = ({
     const tabs: { id: PanelTab; label: string; icon: React.ComponentType<{ size?: number }> }[] = [
         { id: 'cover' as PanelTab, label: t('panel.cover'), icon: Disc },
         { id: 'controls' as PanelTab, label: t('panel.controls'), icon: SlidersHorizontal },
-        isFmMode 
-            ? { id: 'queue' as PanelTab, label: t('home.radio'), icon: Radio }
+        isFmMode
+            // 飞牛没有「电台」这个概念，它的续播是 NAS 的漫游（roam-start / roam-next）：页签就叫回本名。
+            ? { id: 'queue' as PanelTab, label: isFnosSong ? t('fnos.roam', '漫游') : t('home.radio'), icon: Radio }
             : { id: 'queue' as PanelTab, label: t('panel.playlist'), icon: ListMusic },
         { id: 'account' as PanelTab, label: t('panel.account'), icon: AudioLines },
     ];
@@ -261,7 +264,7 @@ const UnifiedPanel: React.FC<UnifiedPanelProps> = ({
     if (isLocal) {
         tabs.splice(1, 0, { id: 'local' as PanelTab, label: t('localMusic.folder'), icon: FileAudio });
     } else if (isNavidrome) {
-        tabs.splice(1, 0, { id: 'navi' as PanelTab, label: 'Navidrome', icon: Cloud });
+        tabs.splice(1, 0, { id: 'navi' as PanelTab, label: isFnosSong ? t('fnos.title', '飞牛音乐') : 'Navidrome', icon: Cloud });
     } else if (isOnline) {
         tabs.splice(1, 0, { id: 'onlineLyrics' as PanelTab, label: t('localMusic.lyrics'), icon: FileText });
     }
@@ -404,8 +407,10 @@ const UnifiedPanel: React.FC<UnifiedPanelProps> = ({
                 isFmMode ? (
                     <FmTab
                         playerState={playerState}
-                        modeLabel={fmModeLabel}
-                        onOpenModePicker={onOpenFmModePicker}
+                        // fnOS 的续播由 NAS 的漫游接口给歌，没有场景/模式可选，那个名字就不该借用在线平台的。
+                        modeLabel={isFnosSong ? t('fnos.roam', '漫游') : fmModeLabel}
+                        // 场景/模式是在线平台的；飞牛漫游没有可选项，就别打开那个选择器。
+                        onOpenModePicker={isFnosSong ? undefined : onOpenFmModePicker}
                         onTogglePlay={onTogglePlay}
                         onNextTrack={onNextTrack}
                         onPrevTrack={onPrevTrack}

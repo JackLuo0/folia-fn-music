@@ -103,7 +103,7 @@ describe('home tabs', () => {
     it('lists playlist, radio, albums, local and navidrome in that order', () => {
         const tabs = resolveHomeTabs({
             visibility: { playlist: true, radio: true, explore: false, albums: true, local: true },
-            navidromeEnabled: true,
+            navidromeEnabled: true, fnosEnabled: false,
             online,
             localAvailability: supported,
         });
@@ -115,7 +115,7 @@ describe('home tabs', () => {
     it('hides the tabs the layout settings turn off and Navidrome when it is disabled', () => {
         const tabs = resolveHomeTabs({
             visibility: { playlist: true, radio: false, explore: false, albums: true, local: false },
-            navidromeEnabled: false,
+            navidromeEnabled: false, fnosEnabled: false,
             online,
             localAvailability: supported,
         });
@@ -127,7 +127,7 @@ describe('home tabs', () => {
         const withPage = source({ capabilities: { ...ALL, explore: true } });
         const keysOf = (online: ReturnType<typeof source>, shown = visibility) => resolveHomeTabs({
             visibility: shown,
-            navidromeEnabled: false,
+            navidromeEnabled: false, fnosEnabled: false,
             online,
             localAvailability: supported,
         }).map(tab => tab.key);
@@ -139,7 +139,7 @@ describe('home tabs', () => {
     it('gives each unavailable tab its reason, naming the provider', () => {
         const tabs = translateHomeTabs(resolveHomeTabs({
             visibility: { playlist: true, radio: true, explore: false, albums: true, local: true },
-            navidromeEnabled: false,
+            navidromeEnabled: false, fnosEnabled: false,
             online: source({ capabilities: NONE }),
             localAvailability: { supported: false, reason: 'insecure-http' },
         }), t);

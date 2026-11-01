@@ -92,7 +92,9 @@ const NavidromeSongLyricMatch: React.FC<NavidromeSongLyricMatchProps> = ({ song,
             search={search}
             isDaylight={isDaylight}
             onClose={onClose}
-            titleNote="(Navidrome)"
+            // 飞牛歌曲也走这个窗口（同一载体形态）：标题注记按 id 前缀区分，别把飞牛写成 Navidrome。
+            // 两支都带括号——注记是标题后面的括注，样式由 LyricMatchWindow 统一处理。
+            titleNote={String(song.id).startsWith('fnos-') ? `(${t('fnos.title', '飞牛音乐')})` : '(Navidrome)'}
             preview={{
                 coverUrl: getMatchResultCoverUrl(selectedResult, source) || coverUrl,
                 title: selectedResult ? formatSongName(selectedResult) : song.name,

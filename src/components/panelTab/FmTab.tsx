@@ -59,12 +59,20 @@ const FmTab: React.FC<FmTabProps> = ({
     return (
         <div className="flex flex-col items-center gap-3.5 px-1 pb-1.5 pt-2.5">
             {/* Opens the command palette's FM mode picker: the same surface the palette offers, so
-                the mode lives in one place instead of being reimplemented inside the panel. */}
-            {onOpenModePicker && (
+                the mode lives in one place instead of being reimplemented inside the panel.
+                A source without modes of its own (fnOS roam) keeps the row as a plain label: the
+                row vanishing outright read as "the radio is gone". */}
+            {onOpenModePicker ? (
                 <Tooltip text={t('personalFmMode.openPicker', 'Switch the Personal FM mode')} className="inline-flex max-w-full">
                     <PanelButton icon={Radio} onClick={onOpenModePicker}>
                         {modeLabel}
                         <ChevronDown size={13} className="text-[color:var(--st-t2)]" />
+                    </PanelButton>
+                </Tooltip>
+            ) : (
+                <Tooltip text={t('fnos.roamHint', 'Shuffled by the NAS')} className="inline-flex max-w-full">
+                    <PanelButton icon={Radio} disabled>
+                        {modeLabel}
                     </PanelButton>
                 </Tooltip>
             )}

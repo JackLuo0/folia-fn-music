@@ -6,6 +6,8 @@ import { onlineHomeFeedDeps } from '../core/home/online/onlineHomeFeedDeps.servi
 import { createLibraryHomeActions } from '../core/home/libraryHomeActions.service';
 import { createNavidromeHomeLibrary } from '../core/home/navidrome/navidromeHomeLibrary.service';
 import { navidromeHomeLibraryDeps } from '../core/home/navidrome/navidromeHomeLibraryDeps.service';
+import { createFnosHomeLibrary } from '../core/home/fnos/fnosHomeLibrary.service';
+import { fnosHomeLibraryDeps } from '../core/home/fnos/fnosHomeLibraryDeps.service';
 import { createLocalDirectoryTrees } from '../core/directory/localDirectoryTrees.service';
 import { localDirectoryTreesDeps } from '../core/directory/localDirectoryTreesDeps.service';
 import { invalidateLeftHomeTab, releaseLibraryHomeResources } from '../core/home/libraryHomeLifetime.service';
@@ -44,6 +46,7 @@ export const useLibraryHomeResources = (
         radioFeed: createRadioFeed(onlineHomeFeedDeps),
         actions: createLibraryHomeActions(createLibraryHomePort(() => surfaceRef.current)),
         navidromeOverview: createNavidromeHomeLibrary(navidromeHomeLibraryDeps),
+        fnosOverview: createFnosHomeLibrary(fnosHomeLibraryDeps),
         localDirectoryTrees: createLocalDirectoryTrees(localDirectoryTreesDeps),
     }));
 

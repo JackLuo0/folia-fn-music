@@ -1,6 +1,6 @@
 import type { PersonalFmSelection } from '../../../types/personalFm';
 import type { LocalLibraryGroup } from '../../../types';
-import type { NavidromeGridViewCollectionType } from '../collection/collection.contract';
+import type { FnosGridViewCollectionType, NavidromeGridViewCollectionType } from '../collection/collection.contract';
 import type {
     LibraryHomeActionResult,
     LibraryHomeActionsController,
@@ -147,6 +147,10 @@ export const createLibraryHomeActions = (port: LibraryHomePort): LibraryHomeActi
 
         openNavidromeCard: (card: LibraryHomeCard, type: NavidromeGridViewCollectionType, open: LibraryHomeOpenCollection) => {
             open(port.describeNavidromeCard(card, type));
+        },
+
+        openFnosCard: (card: LibraryHomeCard, type: FnosGridViewCollectionType, open: LibraryHomeOpenCollection) => {
+            open(port.describeFnosCard(card, type));
         },
     };
 };

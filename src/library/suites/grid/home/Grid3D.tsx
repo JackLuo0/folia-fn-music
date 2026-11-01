@@ -7,6 +7,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { SongResult, LocalSong, LocalPlaylist, LocalLibraryGroup, Theme, type StatusMessage } from '../../../../types';
 import LocalGrid3DView from './LocalGrid3DView';
 import NavidromeGrid3DView from './NavidromeGrid3DView';
+import FnosGrid3DView from './FnosGrid3DView';
 import { useGrid3DTabKeys } from './useGrid3DTabKeys';
 import DesktopGrid3DSurface from './DesktopGrid3DSurface';
 import OnlineProviderAccountlessPanel from '../account/OnlineProviderAccountlessPanel';
@@ -554,6 +555,22 @@ export const Grid3D: React.FC<Grid3DProps> = (props) => {
                             onOpenGridView={onOpenGridView}
                             directoryActions={directoryActions}
                             declaredHomeActions={declaredActions}
+                        />
+                    </div>
+                ) : homeViewTab === 'fnos' ? (
+                    <div className="w-full h-full flex-1">
+                        <FnosGrid3DView
+                            theme={theme}
+                            isDaylight={isDaylight}
+                            isInteractive={isInteractive}
+                            hasFloatingPlayer={Boolean(currentTrack)}
+                            homeActions={homeActions}
+                            overview={homeResources.fnosOverview}
+                            directoryKey={directoryKey}
+                            declaredHomeActions={declaredActions}
+                            onOpenSettings={() => onOpenSettings?.('options')}
+                            onOpenGridView={onOpenGridView}
+                            onPlaySong={(song, queue, isFmCall) => onPlaySong(song, queue, isFmCall)}
                         />
                     </div>
                 ) : (

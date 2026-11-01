@@ -3,6 +3,7 @@ import type { LibraryHomeTabKey } from './homeModel.contract';
 import { resolveHomeDirectoryKey, resolveHomeHiddenScope } from './homeSources';
 import { localHomeSectionOfRow } from './localHomeModel';
 import { useNavidromeHomeSectionStore } from './navidrome/useNavidromeHomeSectionStore';
+import { useFnosHomeSectionStore } from './fnos/useFnosHomeSectionStore';
 
 // src/library/core/home/useLibraryHomeDirectory.ts
 // 首页当前列表是哪个目录：目录会话 key 与隐藏作用域（规则在 core/home/homeSources）。本地 section 来自应用的
@@ -18,12 +19,14 @@ export const useLibraryHomeDirectory = ({
     localRow: number;
 }): { directoryKey: string; hiddenScope: LibraryHiddenScope } => {
     const navidromeSection = useNavidromeHomeSectionStore(state => state.section);
+    const fnosSection = useFnosHomeSectionStore(state => state.section);
     return {
         directoryKey: resolveHomeDirectoryKey({
             tab,
             providerId,
             localSection: localHomeSectionOfRow(localRow).key,
             navidromeSection,
+            fnosSection,
         }),
         hiddenScope: resolveHomeHiddenScope(tab, providerId),
     };

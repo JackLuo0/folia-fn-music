@@ -2,6 +2,9 @@ import type { PersonalFmSelection } from '../../../types/personalFm';
 import type { HomeViewTab, LocalLibraryGroup, LocalSong, SongResult } from '../../../types';
 import type { MediaId, ProviderAccountSummary, ProviderCollection, ProviderUser } from '../../../types/onlineMusic';
 import type { NavidromeConfig, SubsonicAlbum, SubsonicArtist, SubsonicPlaylist, SubsonicSong } from '../../../types/navidrome';
+import type { FnosGridViewCollectionType } from '../collection/collection.contract';
+import type { FnosAlbum, FnosArtist, FnosGenre, FnosPlaylist, FnosTrack } from '../../../types/fnos';
+import type { FnosConfig } from '../../../types/fnos';
 import type { LibraryCollectionDescriptor, NavidromeGridViewCollectionType } from '../collection/collection.contract';
 import type { LibraryDirectoryNode, LibraryDirectorySelectionType, LibraryHiddenScope } from '../directory/directory.contract';
 
@@ -122,6 +125,8 @@ export type LibraryHomeResources = {
     actions: LibraryHomeActionsController;
     /** Navidrome 页签的概览（进页签时 ensure；离开页签或首页时作废，下次进来重读）。 */
     navidromeOverview: LibraryNavidromeHomeResource;
+    /** 飞牛首页概览（飞牛页签 ensure；离开页签或首页时作废）。 */
+    fnosOverview: LibraryFnosHomeResource;
     /** 本地文件夹树（本地页签 ensure；曲库变了重读；离开页签或首页时作废）。 */
     localDirectoryTrees: LibraryLocalDirectoryTreesResource;
 };
@@ -209,6 +214,7 @@ export interface LibraryHomePort {
     describeOnlineCollection(collection: Record<string, unknown>, providerId: string): LibraryCollectionDescriptor;
     describeLocalGroup(group: LocalLibraryGroup): LibraryCollectionDescriptor;
     describeNavidromeCard(card: LibraryHomeCard, type: NavidromeGridViewCollectionType): LibraryCollectionDescriptor;
+    describeFnosCard(card: LibraryHomeCard, type: FnosGridViewCollectionType): LibraryCollectionDescriptor;
     notify(notice: LibraryHomeNotice): void;
 }
 
@@ -229,6 +235,7 @@ export interface LibraryHomeActionsController {
     openOnlineCard(card: LibraryHomeCard, providerId: string, open: LibraryHomeOpenCollection): Promise<LibraryHomeActionResult>;
     openLocalGroup(group: LocalLibraryGroup, open: LibraryHomeOpenCollection): void;
     openNavidromeCard(card: LibraryHomeCard, type: NavidromeGridViewCollectionType, open: LibraryHomeOpenCollection): void;
+    openFnosCard(card: LibraryHomeCard, type: FnosGridViewCollectionType, open: LibraryHomeOpenCollection): void;
 }
 
 /** 列表右上角的一个动作（本地：导入文件夹、刷新、导入歌单文件；Navidrome：刷新）。 */
@@ -261,6 +268,37 @@ export type LibraryNavidromeHomeSnapshot = {
     isLoading: boolean;
     data: LibraryNavidromeHomeData;
 };
+
+/** 飞牛首页概览的数据：专辑、最近播放的专辑、歌单、歌手与收藏的歌（虚拟收藏卡片的封面池）。 */
+export type LibraryFnosHomeData = {
+    albums: FnosAlbum[];
+    recentlyPlayedAlbums: FnosAlbum[];
+    playlists: FnosPlaylist[];
+    artists: FnosArtist[];
+    favoriteTracks: FnosTrack[];
+    /** 风格（`/genre/list`）：曲目的 genre 标签聚合出来的条目。 */
+    genres: FnosGenre[];
+    /** 曲库总曲目数（「全部歌曲」卡片上的数字）。 */
+    totalTracks: number;
+};
+
+export type LibraryFnosHomeSnapshot = {
+    /** 读取时的连接配置；没有连接时为 null（首页显示「去设置」）。 */
+    config: FnosConfig | null;
+    isLoading: boolean;
+    data: LibraryFnosHomeData;
+};
+
+/** 飞牛首页概览资源（实现在 core/home/fnos/fnosHomeLibrary.service）。形状与 Navidrome 概览资源一致。 */
+export interface LibraryFnosHomeResource {
+    getSnapshot(): LibraryFnosHomeSnapshot;
+    subscribe(listener: () => void): () => void;
+    load(): Promise<void>;
+    /** 作废之后还没读过就读一次（正在读或已经读过时什么都不做）。显示飞牛页签的 surface 挂载时调。 */
+    ensure(): Promise<void>;
+    /** 让下一次 ensure 重新读（数据保留到新数据到达）。离开飞牛页签或首页时由宿主调。 */
+    invalidate(): void;
+}
 
 /** Navidrome 首页概览资源（实现在 core/home/navidrome/navidromeHomeLibrary.service）。每次 load 重新读配置，晚到的旧读取丢掉。 */
 export interface LibraryNavidromeHomeResource {

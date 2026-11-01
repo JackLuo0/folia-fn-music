@@ -5,6 +5,8 @@ import { sortLocalFolderSongs } from '../../../utils/localSongSorting';
 import type { LocalLibraryAssignment, LocalLibraryEntity } from '../../../types/localLibrary';
 import type { OnlineProviderId } from '../../../types/onlineMusic';
 import type {
+    FnosGridViewCollectionDescriptor,
+    FnosGridViewCollectionType,
     GridViewCollectionDescriptor,
     LocalGridViewCollectionDescriptor,
     NavidromeGridViewCollectionDescriptor,
@@ -19,6 +21,8 @@ import { getLocalCoverAssetUrl } from '../../../services/localCoverAssetUrl';
 
 export type {
     BaseGridViewCollectionDescriptor,
+    FnosGridViewCollectionDescriptor,
+    FnosGridViewCollectionType,
     GridViewCollectionDescriptor,
     GridViewCollectionSource,
     LocalGridViewCollectionDescriptor,
@@ -102,6 +106,28 @@ export const createNavidromeGridViewCollection = (
     albumDuration: item.albumDuration,
     publishedAt: item.albumYear ? new Date(item.albumYear, 0, 1).getTime() : undefined,
     editable: Boolean((item as { editable?: boolean }).editable),
+});
+
+export const createFnosGridViewCollection = (
+    item: {
+        id: string | number;
+        name: React.ReactNode;
+        coverUrl?: string;
+        description?: string;
+        trackCount?: number;
+        albumYear?: number | string;
+    },
+    type: FnosGridViewCollectionType
+): FnosGridViewCollectionDescriptor => ({
+    source: 'fnos',
+    id: String(item.id),
+    name: getDisplayName(item.name),
+    type,
+    coverUrl: item.coverUrl,
+    description: item.description,
+    trackCount: item.trackCount,
+    albumYear: typeof item.albumYear === 'number' ? item.albumYear : undefined,
+    isVirtual: Boolean((item as { isVirtual?: boolean }).isVirtual),
 });
 
 // Resolves the ordered, deduplicated artist entity names represented by a local album's songs.
@@ -240,3 +266,7 @@ export const isLocalGridViewCollection = (
 export const isNavidromeGridViewCollection = (
     collection: GridViewCollectionDescriptor
 ): collection is NavidromeGridViewCollectionDescriptor => collection.source === 'navidrome';
+
+export const isFnosGridViewCollection = (
+    collection: GridViewCollectionDescriptor
+): collection is FnosGridViewCollectionDescriptor => collection.source === 'fnos';

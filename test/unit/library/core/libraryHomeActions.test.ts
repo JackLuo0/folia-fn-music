@@ -38,6 +38,7 @@ const createPort = (patch: Partial<LibraryHomePort> = {}) => {
         describeOnlineCollection: vi.fn((collection, providerId) => ({ ...collection, source: 'online', providerId }) as unknown as LibraryCollectionDescriptor),
         describeLocalGroup: vi.fn(group => ({ source: 'local', id: group.id }) as unknown as LibraryCollectionDescriptor),
         describeNavidromeCard: vi.fn((card, type) => ({ source: 'navidrome', id: String(card.id), type }) as unknown as LibraryCollectionDescriptor),
+        describeFnosCard: vi.fn((card, type) => ({ source: 'fnos', id: String(card.id), type }) as unknown as LibraryCollectionDescriptor),
         notify: vi.fn(notice => {
             notices.push(notice);
         }),

@@ -11,7 +11,10 @@ import { canOpenPlaylistPickerFor } from '../../../stores/useAddToPlaylistStore'
 export const scratchpadSourceLabel = (song: SongResult, t: TFunction): string => {
     const source = getPlaybackSourceRef(song);
     if (source.kind === 'online') return omni.getProviderLabel(source.providerId);
-    if (source.kind === 'navidrome') return t('navidrome.title');
+    if (source.kind === 'navidrome') {
+        // 飞牛曲目走 Navidrome 载体：按 id 前缀显示「飞牛音乐」，别标成 Navidrome。
+        return String(song.id ?? '').startsWith('fnos-') ? t('fnos.title', '飞牛音乐') : t('navidrome.title');
+    }
     return t('scratchpad.sourceLocal');
 };
 

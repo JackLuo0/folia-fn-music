@@ -6,6 +6,7 @@ import { askPlayedSong, isSongUnavailable } from '../../../../services/onlineMus
 import { getSongResourceCacheKey } from '../../../../services/onlineMusic/resourceKeys';
 import { getPersonalFmSelection } from '../../../../stores/usePersonalFmModeStore';
 import { omni } from '../../../../services/onlineMusic/omni';
+import { fetchFnosRoamTracks } from '../../../../services/fnosRoamService';
 import { getCachedSongCoverUrl, hasCachedSongAudio } from '../../../../services/onlineMusic/resourceCache';
 import { getPrefetchedData, invalidateAndRefetch, prefetchNearbySongs, refreshPrefetchAfterQueueEdit } from '../../../../services/prefetchService';
 import { getLocalSong } from '../../../../services/db';
@@ -1271,7 +1272,10 @@ export function usePlaybackQueueController({
             // over without playSong, and ends FM as it does.
             const playCallAtStart = playSongCallIdRef.current;
             try {
-                batch = await omni.getPersonalFm();
+                // 飞牛（fnOS）的私人 FM 用 NAS 的漫游接口续队，在线平台仍走 omni。
+                batch = String(stepFrom?.id ?? '').startsWith('fnos-')
+                    ? await fetchFnosRoamTracks(5)
+                    : await omni.getPersonalFm();
             } catch (error) {
                 console.error('Failed to fetch FM tracks', error);
             }

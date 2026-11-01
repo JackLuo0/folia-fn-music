@@ -35,7 +35,8 @@ export const createSearchArtistCollection = (
         const navidromeArtistId = track.navidromeData?.artistId;
         if (!navidromeArtistId) return Promise.resolve(null);
         return Promise.resolve({
-            source: 'navidrome',
+            // 飞牛曲目复用 Navidrome 载体：id 带 fnos- 前缀的是 NAS 上的歌手。
+            source: String(track.id).startsWith('fnos-') ? 'fnos' : 'navidrome',
             id: navidromeArtistId,
             name: artistName,
             type: 'artist',
@@ -85,7 +86,7 @@ export const createSearchAlbumCollection = (
         const navidromeAlbumId = track.navidromeData?.albumId;
         if (!navidromeAlbumId) return Promise.resolve(null);
         return Promise.resolve({
-            source: 'navidrome',
+            source: String(track.id).startsWith('fnos-') ? 'fnos' : 'navidrome',
             id: navidromeAlbumId,
             name: albumName,
             type: 'album',

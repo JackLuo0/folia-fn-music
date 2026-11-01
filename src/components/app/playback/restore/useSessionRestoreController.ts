@@ -11,7 +11,7 @@ import { getPlaybackSongKey, isStagePlaybackSong, normalizePlaybackSongSource } 
 import type { LyricData, SongResult, StatusMessage } from '../../../../types';
 import type { AudioQualityPreference, MediaId } from '../../../../types/onlineMusic';
 import { setStatusMessage as setStatusMsg } from '../../../../stores/useStatusMessageStore';
-import { setPlayQueue, usePlaybackStore } from '../../../../stores/usePlaybackStore';
+import { setPlayQueue, setIsFmMode, usePlaybackStore } from '../../../../stores/usePlaybackStore';
 import { askedSongKeyRef, makeSongCurrent, startRestore } from '../currentSong';
 import { useAudioSettingsStore } from '../../../../stores/useAudioSettingsStore';
 import { isRestoredSongPlayable } from '../playableSong';
@@ -97,6 +97,10 @@ export function useSessionRestoreController({
             try {
                 let lastSong = await getFromCache<SongResult>('last_song');
                 let lastQueue = await getFromCache<SongResult[]>('last_queue');
+                // Personal FM lives in its own entry: the queue alone cannot tell a radio from an
+                // ordinary list, and losing it came back as "the radio tab is gone while the radio
+                // keeps playing", with no top-up once the remembered songs ran out.
+                const lastWasFm = (await getFromCache<boolean>('last_is_fm')) === true;
 
                 if (lastSong) lastSong = normalizePlaybackSongSource(lastSong);
                 if (lastQueue) lastQueue = lastQueue.map(normalizePlaybackSongSource);
@@ -158,6 +162,9 @@ export function useSessionRestoreController({
                     reportYieldedQueue({ queue: rememberedQueue, song: lastSong });
                 } else {
                     setPlayQueue(rememberedQueue);
+                    // A session that was on the radio comes back on the radio. A queue a mod rewrote
+                    // while this ran is its own list, so it does not get the flag.
+                    setIsFmMode(lastWasFm);
                 }
 
                 // Read at restore time rather than subscribed: this effect runs once, and the

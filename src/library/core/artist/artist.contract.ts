@@ -88,7 +88,7 @@ export type LibraryArtistSnapshot = {
     readonly hint: LibraryArtistUpdateHint;
 };
 
-export type LibraryArtistSource = 'online' | 'navidrome' | 'local';
+export type LibraryArtistSource = 'online' | 'navidrome' | 'fnos' | 'local';
 
 /**
  * 歌手资源。宿主按 collectionKey 创建并持有（不订阅快照），suite 只订阅。每次加载领一个 generation，

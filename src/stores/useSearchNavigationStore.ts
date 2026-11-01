@@ -9,11 +9,13 @@ import {
     type LocalLibraryDisplayCatalog,
 } from '../services/playbackAdapters';
 import { omni } from '../services/onlineMusic/omni';
+import { fnosApi, fnosMediaConfig } from '../services/fnosMusicService';
+import { buildFnosQueue } from '../services/playbackAdapters';
 import { isLocalPlaybackSong, isNavidromePlaybackSong } from '../utils/appPlaybackGuards';
 
 const LAST_HOME_VIEW_TAB_KEY = 'last_home_view_tab';
 const DEFAULT_SEARCH_LIMIT = 30;
-export type SearchSource = OnlineProviderId | 'local' | 'navidrome';
+export type SearchSource = OnlineProviderId | 'local' | 'navidrome' | 'fnos';
 export type SearchReturnView = 'home' | 'player';
 /** 搜什么：单曲、专辑或歌单。专辑和歌单只有在线平台搜得到（omni.getProviderSearchKinds），本地与 Navidrome 只搜单曲。 */
 export type SearchKind = OmniSearchKind;
@@ -85,9 +87,9 @@ const getSearchCacheKey = (query: string, sourceTab: SearchSource, kind: SearchK
     `${sourceTab}:${kind}:${query.trim().toLowerCase()}`
 );
 
-/** 这个来源能搜的种类：在线平台问 omni，本地与 Navidrome 只有单曲。单曲总在第一个。 */
+/** 这个来源能搜的种类：在线平台问 omni，本地、Navidrome 与飞牛只有单曲。单曲总在第一个。 */
 export const getSearchKinds = (sourceTab: SearchSource): SearchKind[] => {
-    if (sourceTab === 'local' || sourceTab === 'navidrome') return ['song'];
+    if (sourceTab === 'local' || sourceTab === 'navidrome' || sourceTab === 'fnos') return ['song'];
     const kinds = omni.getProviderSearchKinds(sourceTab);
     return kinds.includes('song') ? kinds : ['song', ...kinds];
 };
@@ -98,7 +100,7 @@ export const resolveSearchKind = (sourceTab: SearchSource, kind: SearchKind): Se
 );
 
 export const resolveSearchSource = (tab: HomeViewTab | SearchSource): SearchSource => {
-    if (tab === 'local' || tab === 'navidrome') {
+    if (tab === 'local' || tab === 'navidrome' || tab === 'fnos') {
         return tab;
     }
     if (tab !== 'playlist' && tab !== 'albums' && tab !== 'radio' && tab !== 'explore') return tab as OnlineProviderId;
@@ -111,7 +113,10 @@ export const resolveCommandPaletteSearchSource = (
     activeOnlineProviderId: OnlineProviderId,
 ): SearchSource => {
     if (currentSong && isLocalPlaybackSong(currentSong)) return 'local';
-    if (currentSong && isNavidromePlaybackSong(currentSong)) return 'navidrome';
+    // 飞牛载体同样带 isNavidrome，靠 id 前缀区分（见 buildFnosQueue）。
+    if (currentSong && isNavidromePlaybackSong(currentSong)) {
+        return String(currentSong.id).startsWith('fnos-') ? 'fnos' : 'navidrome';
+    }
     if (currentSong || searchSourceTab === DEFAULT_ONLINE_PROVIDER_ID) return activeOnlineProviderId;
     return searchSourceTab;
 };
@@ -172,6 +177,24 @@ const searchNavidromeSongs = async (query: string): Promise<SearchExecutionResul
     };
 };
 
+/** 飞牛（fnOS NAS）的单曲搜索：结果与首页曲库同一种载体，播放链路直接可用。 */
+const searchFnosSongs = async (query: string): Promise<SearchExecutionResult> => {
+    if (!fnosMediaConfig()) {
+        return { results: [], collections: [], hasMore: false, nextOffset: 0 };
+    }
+
+    const page = await fnosApi.searchTracks(query, 1, DEFAULT_SEARCH_LIMIT);
+    const results = buildFnosQueue(page.list || []) as UnifiedSong[];
+
+    return {
+        results,
+        collections: [],
+        hasMore: false,
+        nextOffset: results.length,
+        total: page.total,
+    };
+};
+
 const searchOnlineProviderSongs = async (
     providerId: OnlineProviderId,
     query: string,
@@ -211,6 +234,10 @@ const executeSearch = async (
 
     if (sourceTab === 'navidrome') {
         return searchNavidromeSongs(query);
+    }
+
+    if (sourceTab === 'fnos') {
+        return searchFnosSongs(query);
     }
 
     return kind === 'song'
@@ -405,6 +432,7 @@ export const useSearchNavigationStore = create<SearchNavigationState>((set, get)
         if (
             searchSourceTab === 'local'
             || searchSourceTab === 'navidrome'
+            || searchSourceTab === 'fnos'
             || !hasMore
             || isSearching
             || isLoadingMore

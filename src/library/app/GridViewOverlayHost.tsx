@@ -75,6 +75,11 @@ import LibrarySuiteStageSlot from './LibrarySuiteStageSlot';
 // suite 的切换浮层：懒加载、且只在 DEV 下引用，生产包不受影响（生产构建里也只有一套 suite）。
 const DevLibraryRendererSwitch = import.meta.env.DEV ? React.lazy(() => import('./DevLibraryRendererSwitch')) : null;
 const HAS_SUITE_CHOICE = hasLibrarySuiteChoice();
+/**
+ * 编译期护栏：集合来源是联合类型，新加一个来源时，打开专辑 / 歌手的 if 链必须显式处理它。
+ * 没处理的话这里的实参就不再是 never，tsc 直接报错——而不是像飞牛那样「点了没反应」。
+ */
+const expectExhaustiveSource = (_source: never): void => {};
 /** 在首页上切 suite 时交给 switchLibrarySuite 的会话 key（首页没有集合浏览会话，冲刷什么都不做）。 */
 const HOME_SUITE_SESSION_KEY = LIBRARY_HOME_SESSION_KEY;
 // 声明了转场层的 suite：常驻渲染，只有当前负责集合层的那套收到 enabled。
@@ -437,6 +442,17 @@ const GridViewOverlayHost: React.FC<GridViewOverlayHostProps> = ({
                 type: 'album',
                 coverUrl: albumCoverUrl,
             });
+        } else if (source === 'fnos') {
+            // 飞牛专辑：id 就是 NAS 的专辑 GUID，集合资源按它读专辑曲目（不走任何 catalog 解析）。
+            handlePushCollection({
+                source: 'fnos',
+                id: String(albumId),
+                name: albumName,
+                type: 'album',
+                coverUrl: albumCoverUrl,
+                ...(typeof album?.trackCount === 'number' ? { trackCount: album.trackCount } : {}),
+                ...(typeof album?.publishedAt === 'number' ? { publishedAt: album.publishedAt } : {}),
+            });
         } else if (source === 'local') {
             const catalogIndex = buildLocalCatalogIndex(localLibraryCatalog);
             const link = resolveLocalCatalogLink(localLibraryCatalog, surfaceProps.localSongs, {
@@ -472,6 +488,9 @@ const GridViewOverlayHost: React.FC<GridViewOverlayHostProps> = ({
                 albumArtist,
                 songIds: albumSongs.map(song => song.id),
             });
+        } else {
+            // 新增的集合来源必须在这里显式处理：漏掉的话「点专辑」会变成静默无操作（飞牛就漏过一次）。
+            expectExhaustiveSource(source);
         }
     }, [handlePushCollection, surfaceProps.localSongs, localLibraryCatalog, selectedCollection, showCatalogUnavailable]);
 
@@ -524,6 +543,22 @@ const GridViewOverlayHost: React.FC<GridViewOverlayHostProps> = ({
                 name: artistName,
                 type: 'artist',
             });
+            return;
+        }
+        if (source === 'fnos') {
+            // 飞牛歌手：id 是 NAS 的歌手 GUID，歌手资源按它读专辑与热门歌曲。
+            handlePushCollection({
+                source: 'fnos',
+                id: String(artistId),
+                name: artistName,
+                type: 'artist',
+            });
+            return;
+        }
+
+        if (source !== 'local') {
+            // 新增的集合来源必须在这之前显式处理：漏掉的话「点歌手」会变成静默无操作。
+            expectExhaustiveSource(source);
             return;
         }
 

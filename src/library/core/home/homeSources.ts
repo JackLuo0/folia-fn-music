@@ -110,11 +110,13 @@ export type LibraryHomeTabVisibility = {
 export const resolveHomeTabs = ({
     visibility,
     navidromeEnabled,
+    fnosEnabled,
     online,
     localAvailability,
 }: {
     visibility: LibraryHomeTabVisibility;
     navidromeEnabled: boolean;
+    fnosEnabled: boolean;
     online: Pick<LibraryHomeOnlineSource, 'providerLabel' | 'canUsePlaylists' | 'canUseAlbums' | 'canUseRadio' | 'canUseExplore'>;
     localAvailability: LibraryHomeLocalAvailability;
 }): LibraryHomeTab[] => [
@@ -124,6 +126,7 @@ export const resolveHomeTabs = ({
     ...(visibility.albums ? [{ key: 'albums' as const, label: { key: 'home.albums' }, disabledReason: resolveOnlineTabUnavailableReason(online, 'albums') }] : []),
     ...(visibility.local ? [{ key: 'local' as const, label: { key: 'localMusic.folder' }, disabledReason: resolveLocalUnavailableReason(localAvailability) }] : []),
     ...(navidromeEnabled ? [{ key: 'navidrome' as const, label: { key: 'navidrome.title', fallback: 'Navidrome' } }] : []),
+    ...(fnosEnabled ? [{ key: 'fnos' as const, label: { key: 'fnos.title', fallback: '飞牛音乐' } }] : []),
 ];
 
 /**
@@ -195,25 +198,28 @@ export const resolveHomeDirectoryKey = ({
     providerId,
     localSection,
     navidromeSection,
+    fnosSection,
 }: {
     tab: LibraryHomeTabKey;
     providerId: string;
     localSection: string;
     navidromeSection: string;
+    fnosSection: string;
 }): string => {
     if (tab === 'local') return directoryKey({ source: 'local', section: localSection });
     if (tab === 'navidrome') return directoryKey({ source: 'navidrome', section: navidromeSection });
+    if (tab === 'fnos') return directoryKey({ source: 'fnos', section: fnosSection });
     return directoryKey({ source: 'online', providerId, section: tab === 'playlist' ? 'playlists' : tab });
 };
 
-/** 首页当前列表的隐藏作用域：在线按 provider，本地与 Navidrome 各一个。 */
+/** 首页当前列表的隐藏作用域：在线按 provider，本地、Navidrome 与飞牛各一个。 */
 export const resolveHomeHiddenScope = (tab: LibraryHomeTabKey, providerId: string): LibraryHiddenScope => (
-    tab === 'local' ? 'local' : tab === 'navidrome' ? 'navidrome' : onlineHiddenScope(providerId)
+    tab === 'local' ? 'local' : tab === 'navidrome' ? 'navidrome' : tab === 'fnos' ? 'fnos' : onlineHiddenScope(providerId)
 );
 
-/** 首页的一个来源：在线（歌单 / 电台 / 探索 / 专辑）、本地、Navidrome。 */
+/** 首页的一个来源：在线（歌单 / 电台 / 探索 / 专辑）、本地、Navidrome、飞牛。 */
 export type LibraryHomeSourceGroup = {
-    source: 'online' | 'local' | 'navidrome';
+    source: 'online' | 'local' | 'navidrome' | 'fnos';
     /** 这个来源下的页签（在线最多四个，本地与 Navidrome 各一个），顺序同一级页签。 */
     tabs: LibraryHomeTabView[];
     /** 全部页签都不可用时为第一个页签的原因（来源整个不可用）。 */
@@ -234,5 +240,6 @@ export const resolveHomeSourceGroups = (tabs: readonly LibraryHomeTabView[]): Li
     push('online', tabs.filter(tab => isOnlineHomeTab(tab.key)));
     push('local', tabs.filter(tab => tab.key === 'local'));
     push('navidrome', tabs.filter(tab => tab.key === 'navidrome'));
+    push('fnos', tabs.filter(tab => tab.key === 'fnos'));
     return groups;
 };

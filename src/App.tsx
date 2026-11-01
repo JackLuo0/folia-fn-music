@@ -349,6 +349,31 @@ export default function App() {
         void loadNavidromeFavorites();
     }, [loadNavidromeFavorites]);
 
+    // 飞牛的收藏（NAS 侧的「喜爱」）与面板红心写的是同一份状态：启动时把收藏曲目并进已红心集合
+    // （id 用 fnos-<trackGUID>，与播放载体一致，不会和 Navidrome 的 id 撞）。
+    useEffect(() => {
+        let cancelled = false;
+        const loadFnosFavorites = async () => {
+            const { fnosApi, fnosMediaConfig } = await import('./services/fnosMusicService');
+            if (!fnosMediaConfig()) return;
+            try {
+                const page = await fnosApi.getFavorites(1, 500);
+                if (cancelled) return;
+                const ids = (page.list || []).map(track => `fnos-${track.guid}`);
+                if (ids.length === 0) return;
+                setStarredNavidromeSongIds(prev => {
+                    const next = new Set(prev);
+                    ids.forEach(id => next.add(id));
+                    return next;
+                });
+            } catch (error) {
+                console.warn('[App] Failed to load fnOS favorites:', error);
+            }
+        };
+        void loadFnosFavorites();
+        return () => { cancelled = true; };
+    }, [setStarredNavidromeSongIds]);
+
     const prevSettingsOpenRef = useRef(false);
     useEffect(() => {
         const isOpen = settingsModalState.isOpen;

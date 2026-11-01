@@ -200,7 +200,13 @@ export const AddToPlaylistHost: React.FC<AddToPlaylistHostProps> = ({
     // 对话框顶上的「要放进去的歌」：一首写歌名与歌手 · 来源，一组写首数、前几首的名字与来源，封面最多叠三张。
     const subject = useMemo<PlaylistSelectionSubject | undefined>(() => {
         if (!currentSong) return undefined;
-        const source = isLocal ? t('scratchpad.sourceLocal') : isNavidrome ? t('navidrome.title') : onlineProviderLabel;
+        // 飞牛曲目是 Navidrome 载体（isNavidrome === true），来源行按 id 前缀显示「飞牛音乐」。
+        const isFnosSong = String((currentSong as any).id ?? '').startsWith('fnos-');
+        const source = isLocal
+            ? t('scratchpad.sourceLocal')
+            : isNavidrome
+                ? (isFnosSong ? t('fnos.title', '飞牛音乐') : t('navidrome.title'))
+                : onlineProviderLabel;
         const coverUrls = targetSongs.slice(0, 3).map(song => getSongCoverUrl(song) ?? '').filter(Boolean);
         if (targetSongs.length === 1) {
             return {
@@ -241,15 +247,18 @@ export const AddToPlaylistHost: React.FC<AddToPlaylistHostProps> = ({
         setStatusMessage({ type: 'error', text });
     };
 
-    // 星标这几首 Navidrome 歌，并写进播放页红心读的那个星标集合。
+    // 星标这几首 Navidrome 歌（飞牛曲目写回 NAS 的收藏），并写进播放页红心读的那个星标集合。
     const starNavidromeSongs = async (songs: SongResult[]) => {
         const { getNavidromeConfig, navidromeApi } = await import('../../services/navidromeService');
+        const { fnosApi } = await import('../../services/fnosMusicService');
         const config = getNavidromeConfig();
-        if (!config) throw new Error('Navidrome is not configured');
         for (const song of songs) {
             const id = navidromeIdOf(song);
             if (!id) throw new Error('Picked song is not a Navidrome song');
-            if (!await navidromeApi.star(config, id)) throw new Error('Navidrome did not take the star');
+            const accepted = id.startsWith('fnos-')
+                ? await fnosApi.setFavorite(id.slice('fnos-'.length), true)
+                : (config ? await navidromeApi.star(config, id) : false);
+            if (!accepted) throw new Error('The server did not take the star');
             useLibraryStore.getState().setStarredNavidromeSongIds(prev => (prev.has(id) ? prev : new Set(prev).add(id)));
         }
     };

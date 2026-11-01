@@ -53,11 +53,14 @@ const NaviTab: React.FC<NaviTabProps> = ({
     const isOnline = hasMatchedLyrics && songLyricsSource === 'online';
 
     // The lyrics on screen come from one place: the matched online lyric, or the server.
+    // fnOS (飞牛) tracks reuse this carrier but their files live on the NAS, so the server label
+    // names that source instead of Navidrome.
+    const isFnosCarrier = String(navidromeData.id).startsWith('fnos-');
     const lyricSources: { key: 'online' | 'server'; label: string }[] = [];
     if (isOnline) {
         lyricSources.push({ key: 'online', label: getLyricProviderLabel(matchedLyricsSource, matchedLyricsProviderPlatform) });
     } else if (hasLyrics) {
-        lyricSources.push({ key: 'server', label: t('navidrome.server') });
+        lyricSources.push({ key: 'server', label: isFnosCarrier ? t('fnos.title') : t('navidrome.server') });
     }
 
     return (

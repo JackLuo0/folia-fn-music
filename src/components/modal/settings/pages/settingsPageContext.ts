@@ -104,6 +104,22 @@ export type SettingsPageContextValue = {
                 setNavidromeUsername: (value: string) => void;
                 testNavidromeConnection: () => Promise<void> | void;
             };
+            /** The fnOS (飞牛) music connection form, held by the dialog like the Navidrome one. */
+            fnos: {
+                fnosConfigured: boolean;
+                fnosEnabled: boolean;
+                fnosPassword: string;
+                fnosProfile: { username?: string; trackTotal?: number } | null;
+                fnosTestStatus: 'idle' | 'testing' | 'success' | 'failed';
+                fnosUrl: string;
+                fnosUsername: string;
+                onClearFnos: () => void;
+                onToggleFnos: (enabled: boolean) => void;
+                setFnosPassword: (value: string) => void;
+                setFnosUrl: (value: string) => void;
+                setFnosUsername: (value: string) => void;
+                testFnosConnection: () => Promise<void> | void;
+            };
             discord: {
                 enabled: boolean;
                 onToggle: (enabled: boolean) => Promise<void> | void;

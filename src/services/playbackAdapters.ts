@@ -1,5 +1,7 @@
 import { AmllDbPlatform, LocalSong, LyricProviderSource, SongResult, UnifiedSong } from '../types';
 import { NavidromeSong } from '../types/navidrome';
+import type { FnosTrack } from '../types/fnos';
+import { fnosMediaConfig, getFnosCoverUrl, getFnosStreamUrl } from './fnosMusicService';
 import type { LocalLibraryAssignment, LocalLibraryEntity } from '../types/localLibrary';
 import { buildLocalLibraryIndex, followEntityRedirect, type LocalLibraryIndex } from '../utils/localLibraryIndex';
 import { getLocalCoverAssetUrl } from './localCoverAssetUrl';
@@ -274,4 +276,48 @@ export function buildNavidromeQueue(queue: NavidromeSong[], currentSong?: SongRe
     }
 
     return convertedQueue.map(song => song.id === currentSong.id ? currentSong : song);
+}
+
+/**
+ * 飞牛 (fnOS) 的曲目 → Navidrome 载体形态的播放歌曲：整个播放管线（队列、恢复、HiFi 之外的地址解析）
+ * 按 Navidrome 歌处理，`navidromeData.streamUrl` 直接指向 NAS 的流地址（鉴权靠桥写进会话的 music-token
+ * cookie，URL 本身不带凭据）。id 加 `fnos-` 前缀，避免与 Navidrome 的 id 相撞。
+ */
+export function buildFnosQueue(tracks: readonly FnosTrack[]): NavidromeSong[] {
+    const config = fnosMediaConfig();
+    const streamUrlOf = (guid: string): string => (config ? getFnosStreamUrl(config, guid) : '');
+    const coverUrlOf = (coverId?: string): string | undefined => (
+        coverId && config ? getFnosCoverUrl(config, coverId) : undefined
+    );
+    return tracks.map(track => {
+        const cover = coverUrlOf(track.coverId);
+        const songId = `fnos-${track.guid}`;
+        const artists = (track.artists || []).map((artist, index) => ({ id: artist.guid || String(index), name: artist.name || '' }));
+        return {
+            id: songId,
+            name: track.title || 'Unknown Title',
+            artists,
+            album: {
+                id: track.album?.guid || 0,
+                name: track.album?.name || '',
+                ...(cover ? { coverUrl: cover } : {}),
+            },
+            // 飞牛的 duration 已经是毫秒（实测 207146 = 207 秒），不要再乘 1000。
+            durationMs: Math.round(track.duration ?? track.audioSpec?.duration ?? 0),
+            isNavidrome: true,
+            navidromeData: {
+                id: songId,
+                streamUrl: streamUrlOf(track.guid),
+                coverArtUrl: cover,
+                albumId: track.album?.guid || '',
+                artistId: track.artists?.[0]?.guid || '',
+                path: '',
+                suffix: track.audioSpec?.format || track.audioSpec?.codec || '',
+                contentType: track.audioSpec?.codec ? `audio/${track.audioSpec.codec}` : undefined,
+                bitRate: track.audioSpec?.bitrate,
+                bitDepth: track.audioSpec?.bitDepth,
+                samplingRate: track.audioSpec?.sampleRate,
+            },
+        } as NavidromeSong;
+    });
 }

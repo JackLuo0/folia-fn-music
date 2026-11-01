@@ -24,9 +24,11 @@ import {
     getPlaybackSourceRef,
 } from '../../../../utils/appPlaybackGuards';
 import { hydrateNavidromeLyricPayload, resolvePreferredNavidromeLyrics } from '../../../../utils/appNavidromeLyrics';
+import { resolveFnosLyrics } from '../../../../utils/appFnosLyrics';
 import { migrateLyricDataRenderHints } from '../../../../utils/lyrics/renderHints';
 import { migrateMatchedLyricsCarrierRenderHints } from '../../../../utils/lyrics/storageMigration';
 import { autoMatchBestLyric } from '../../../../utils/lyrics/autoMatchBestLyric';
+import { autoMatchCover } from '../../../../services/autoCoverMatch';
 import { getPlatformLyricSource } from '../../../../utils/lyrics/lyricSources';
 import { resolveExplicitFileTimedLyricFormat } from '../../../../utils/lyrics/formatDetection';
 import { applyUploadedLocalLyrics } from '../../../../utils/lyrics/localLyricsUpload';
@@ -36,6 +38,7 @@ import { getSongResourceCacheKey } from '../../../../services/onlineMusic/resour
 import { getSongCacheWithLegacyMigration } from '../../../../services/onlineMusic/resourceCache';
 import { getProviderCacheKey } from '../../../../services/onlineMusic/providerStorage';
 import { getNavidromeConfig, navidromeApi } from '../../../../services/navidromeService';
+import { fnosApi } from '../../../../services/fnosMusicService';
 import { notifyPlaybackFailed, untransformedLyrics } from '../../../../services/hostExtensionHooks';
 import { lyricsBeforeRules } from '../../../../utils/lyrics/lyricLineRules';
 import { wholeQueueWritesSoFar } from '../../../../services/wholeQueueWrites';
@@ -43,7 +46,7 @@ import { PlayerState } from '../../../../types';
 import type { LyricData, LocalPlaylist, LocalSong, OnlineLyricsState, QueueAddBehavior, SongResult, StatusMessage } from '../../../../types';
 import type { AudioQualityPreference, MediaId, ProviderCollection } from '../../../../types/onlineMusic';
 import type { PlaybackSnapshot, PlaybackNavigationOptions } from '../../../../types/appPlayback';
-import { getNavidromeMatchCacheKey, type NavidromeMatchData, type NavidromeSong } from '../../../../types/navidrome';
+import { getNavidromeMatchCacheKey, type NavidromeConfig, type NavidromeMatchData, type NavidromeSong } from '../../../../types/navidrome';
 import { applyQueueAddBehavior } from '../../../../utils/queueAddBehavior';
 import { loadOnlineLyricsState, resolveOnlineLyrics, saveOnlineLyricsState, getOnlineLyricsStateCacheKey } from '../../../../utils/onlineLyricsState';
 import { hasLocalSongCover } from '../../../../utils/localSongCover';
@@ -603,7 +606,12 @@ export function useLibraryPlaybackController({
             }
 
             const config = getNavidromeConfig();
-            if (config) {
+            const carrierAddressed = Boolean(navidromeSong.navidromeData.streamUrl);
+            if (carrierAddressed) {
+                // 飞牛载体（恢复播放时走这里）：歌词在 NAS 上，不向 Navidrome 服务器要。
+                const fnosLyrics = await resolveFnosLyrics(navidromeSong);
+                if (fnosLyrics) return fnosLyrics;
+            } else if (config) {
                 await hydrateNavidromeLyricPayload(config, navidromeSong);
             }
 
@@ -906,13 +914,16 @@ export function useLibraryPlaybackController({
         interruptStagePlaybackForMainTransition();
 
         const shouldNavigateToPlayer = options.shouldNavigateToPlayer ?? true;
+        // fnOS (飞牛) 的曲目以 Navidrome 载体形态进来但自带流地址（指向 NAS）：不需要 Navidrome 配置。
+        const carrierAddressed = Boolean(navidromeSong.navidromeData.streamUrl);
         const config = getNavidromeConfig();
-        if (!config) {
+        if (!config && !carrierAddressed) {
             setStatusMsg({ type: 'error', text: 'Navidrome not configured' });
             notifyPlaybackFailed({ song: navidromeSong, reason: null, phase: 'play', willAutoSkip: false });
             stillWanted.abandon();
             return;
         }
+        const routeConfig = config ?? ({} as NavidromeConfig);
 
         setIsLyricsLoading(true);
         const ownMark = lyricsLoadingWritesRef.current;
@@ -931,8 +942,8 @@ export function useLibraryPlaybackController({
 
         try {
             const navidromeId = navidromeSong.navidromeData.id;
-            const onHifi = hifiRouteFor('navidrome', `navidrome:${navidromeId}`) === 'hifi';
-            const audio = loadNavidromeSongAudio(config, navidromeSong);
+            const onHifi = !carrierAddressed && hifiRouteFor('navidrome', `navidrome:${navidromeId}`) === 'hifi';
+            const audio = loadNavidromeSongAudio(routeConfig, navidromeSong);
             const matchData = await getFromCacheWithMigration<NavidromeMatchData>(
                 getNavidromeMatchCacheKey(navidromeSong),
                 migrateMatchedLyricsCarrierRenderHints,
@@ -950,9 +961,25 @@ export function useLibraryPlaybackController({
                 }
             }
 
+            // 服务器上可能本来就没有封面（飞牛没刮到图、文件没内嵌图）：把在线匹配先挂起来，让它和下面的
+            // 歌词搜索并行，起播时再收结果——不并行的话它会把起播往后拖。
+            const coverMatchPromise = (!coverUrl && useLyricSettingsStore.getState().autoUseBestLyric)
+                ? autoMatchCover({
+                    title: navidromeSong.name || '',
+                    artist: getProviderSongMetadata(navidromeSong).artists.map(artist => artist.name).filter(Boolean).join(', '),
+                    album: getProviderSongMetadata(navidromeSong).album?.name,
+                    durationMs: getProviderSongMetadata(navidromeSong).durationMs,
+                })
+                : null;
+
             if (!nextLyrics) {
-                await hydrateNavidromeLyricPayload(config, navidromeSong);
-                nextLyrics = await resolvePreferredNavidromeLyrics(navidromeSong);
+                // 飞牛载体不向 Navidrome 服务器要歌词：先读 NAS 自己的歌词文件，没有时交给下面的在线匹配。
+                if (carrierAddressed) {
+                    nextLyrics = await resolveFnosLyrics(navidromeSong);
+                } else {
+                    if (config) await hydrateNavidromeLyricPayload(config, navidromeSong);
+                    nextLyrics = await resolvePreferredNavidromeLyrics(navidromeSong);
+                }
             }
             // Before the search for lyrics elsewhere: it asks other services and tells the listener.
             if (givesUp()) return;
@@ -1005,10 +1032,12 @@ export function useLibraryPlaybackController({
                                         const metadata = getProviderSongMetadata(nSong, 'netease');
                                         newMatchData.matchedArtists = metadata.artists.map(artist => artist.name).join(', ');
                                         newMatchData.matchedAlbumName = metadata.album?.name;
-                                        const coverUrl = metadata.coverUrl;
-                                        if (coverUrl) {
-                                            newMatchData.matchedCoverUrl = coverUrl.replace('http:', 'https:');
+                                        const matchedCover = metadata.coverUrl;
+                                        if (matchedCover) {
+                                            newMatchData.matchedCoverUrl = matchedCover.replace('http:', 'https:');
                                             newMatchData.useOnlineCover = true;
+                                            // 这次播放就用上：服务器没给封面时，不必等下一次播放才生效。
+                                            if (!coverUrl) coverUrl = newMatchData.matchedCoverUrl;
                                         }
                                     }
                                 } catch (err) {
@@ -1077,8 +1106,25 @@ export function useLibraryPlaybackController({
             }
 
             if (!coverUrl) {
-                coverUrl = getProviderSongMetadata(navidromeSong).coverUrl || navidromeApi.getCoverArtUrl(config, navidromeId);
+                coverUrl = getProviderSongMetadata(navidromeSong).coverUrl
+                    || navidromeSong.navidromeData.coverArtUrl
+                    || (config && !carrierAddressed ? navidromeApi.getCoverArtUrl(config, navidromeId) : undefined);
             }
+
+            // 收上面并行挂起的那次在线匹配：找到就顺手记进匹配缓存，这首下回不用再找。
+            // 没找到（没网 / 没有像样的候选）就安静地保持无封面，不影响播放。
+            if (!coverUrl && coverMatchPromise) {
+                const matchedCover = await coverMatchPromise;
+                if (matchedCover) {
+                    coverUrl = matchedCover.coverUrl;
+                    await saveToCache(getNavidromeMatchCacheKey(navidromeSong), {
+                        ...(matchData ?? {}),
+                        matchedCoverUrl: coverUrl,
+                        useOnlineCover: true,
+                    });
+                }
+            }
+            if (givesUp()) return;
 
             // The HiFi route also takes the file's format from the server's record: its signal path shows it.
             await (onHifi ? audio.takeServerGainAndFormat() : audio.takeServerGain());
@@ -1142,7 +1188,8 @@ export function useLibraryPlaybackController({
                 navigateToPlaybackView();
             }
             settlePlayerStateForStart(start.autoplay);
-            if (!start.quiet) setStatusMsg({ type: 'success', text: t('status.navidromeSongLoaded')});
+            const isFnosLoad = String(unifiedSong.id).startsWith('fnos-');
+            if (!start.quiet) setStatusMsg({ type: 'success', text: isFnosLoad ? t('fnos.songLoaded', '飞牛音乐歌曲已加载') : t('status.navidromeSongLoaded') });
             void restoreCachedThemeForSong(unifiedSong).catch((error) => {
                 console.warn('Theme load error', error);
             });
@@ -1709,13 +1756,15 @@ export function useLibraryPlaybackController({
             const navidromeSong = resolveNavidromePlaybackCarrier(currentSong);
             if (!navidromeSong) return;
 
+            const songId = navidromeSong.navidromeData.id;
+            // 飞牛载体（fnos-<guid>）没有 Navidrome 配置，收藏写回 NAS。
+            const isFnosCarrier = songId.startsWith('fnos-');
             const config = getNavidromeConfig();
-            if (!config) {
+            if (!config && !isFnosCarrier) {
                 setStatusMsg({ type: 'error', text: t('navidrome.notConfigured') || '' });
                 return;
             }
 
-            const songId = navidromeSong.navidromeData.id;
             // What is shown is the starred set itself, so before a run it is what Navidrome holds.
             const starredBefore = starredNavidromeSongIds.has(songId);
             const showStarred = (starred: boolean) => setStarredNavidromeSongIds(prev => {
@@ -1729,9 +1778,14 @@ export function useLibraryPlaybackController({
             // The star and its message answer at once; the request goes out after, one at a time
             // for a song, and a press made meanwhile is sent when it is over (likePresses.ts).
             const press = navidromeStarPresses.press(songId, !starredBefore, async starred => {
+                if (isFnosCarrier) {
+                    const accepted = await fnosApi.setFavorite(songId.slice('fnos-'.length), starred);
+                    if (!accepted) throw new Error('fnOS did not take the favorite');
+                    return;
+                }
                 const success = starred
-                    ? await navidromeApi.star(config, songId)
-                    : await navidromeApi.unstar(config, songId);
+                    ? await navidromeApi.star(config!, songId)
+                    : await navidromeApi.unstar(config!, songId);
                 if (!success) throw new Error('Navidrome did not take the star');
             });
             showStarred(press.wanted);

@@ -66,6 +66,7 @@ const {
   describeWallpaperDisplays,
 } = require('./wallpaper/wallpaperDisplay.cjs');
 const { createKugouApiBridge } = require('./kugou/kugouApiBridge.cjs');
+const { createFnosApiBridge } = require('./fnos/fnosApiBridge.cjs');
 const { createExternalUrlOpener } = require('./externalUrlPolicy.cjs');
 const { createSenderGuardedHandler } = require('./ipcAccessGuard.cjs');
 const { createQishuiApiBridge } = require('./qishui/qishuiApiBridge.cjs');
@@ -355,6 +356,27 @@ process.on('exit', () => hifiSession.killSync());
 // KuGou credentials stay inside the main process and are encrypted lazily after Electron is ready.
 // The bridge refuses Linux's plaintext `basic_text` fallback and degrades to an in-memory session.
 const kugouApiBridge = createKugouApiBridge({ store, safeStorage });
+// fnOS (飞牛) music bridge: proxies the LAN gateway's JSON API (no CORS there) and injects the
+// music-token cookie so the renderer's <audio>/<img> can stream and fetch covers directly.
+// The JSON traffic rides a dedicated cache-less session pinned to direct connections: the NAS is
+// a private-IP host, and a system proxy (Chromium's bypass list may not honor wildcards like
+// `192.168.*`) must never swallow these requests. The partition is created lazily — `session`
+// cannot even be touched before the app is ready, but the fetch only runs via IPC afterwards.
+let fnosProxyReadyPromise = null;
+const fnosProxyReady = () => {
+  if (!fnosProxyReadyPromise) {
+    fnosProxyReadyPromise = session.fromPartition('fnos-bridge', { cache: false })
+      .setProxy({ mode: 'direct' })
+      .catch(() => {});
+  }
+  return fnosProxyReadyPromise;
+};
+const fnosApiBridge = createFnosApiBridge({
+  fetch: async (url, options) => {
+    await fnosProxyReady();
+    return electronNet.fetch(url, { ...options, partition: 'fnos-bridge' });
+  },
+});
 const qishuiMediaPolicy = createQishuiMediaPolicy();
 const qishuiApiBridge = createQishuiApiBridge({ store, safeStorage, fetch: (url, options) => electronNet.fetch(url, options),
   onAudioSource: url => qishuiMediaPolicy.register(url),
@@ -2881,6 +2903,11 @@ function getStoredWindowState() {
   };
 }
 
+// How much of the window has to sit inside a display for it to count as reachable. A window that
+// only grazes the edge (or was restored to a negative position) is on screen by the strict test
+// but practically invisible and impossible to drag back, so the bar is a usable patch, not a pixel.
+const WINDOW_MIN_VISIBLE_EDGE_PX = 120;
+
 function ensureWindowBoundsVisible(bounds) {
   if (typeof bounds.x !== 'number' || typeof bounds.y !== 'number') {
     return bounds;
@@ -2898,7 +2925,8 @@ function ensureWindowBoundsVisible(bounds) {
     const verticalOverlap =
       Math.min(bounds.y + bounds.height, workArea.y + workArea.height) - Math.max(bounds.y, workArea.y);
 
-    return horizontalOverlap > 0 && verticalOverlap > 0;
+    return horizontalOverlap >= Math.min(WINDOW_MIN_VISIBLE_EDGE_PX, bounds.width)
+      && verticalOverlap >= Math.min(WINDOW_MIN_VISIBLE_EDGE_PX, bounds.height);
   });
 
   if (visibleDisplay) {
@@ -3681,6 +3709,22 @@ function setupCorsBypassHandlers() {
     const responseHeaders = { ...details.responseHeaders };
     const originUrl = details.url;
 
+    // The fnOS (飞牛) NAS answers its media endpoints (track/stream, static/cover) without any
+    // CORS header, while the player loads audio with `crossOrigin="anonymous"` (Web Audio needs
+    // the samples) and cover colour extraction reads pixels the same way. Without the header
+    // Chromium rejects both with a bare "Format error" — which the player then reports as a
+    // playback failure. Its origin is only known once a session exists, so it is resolved here.
+    const fnosMedia = (() => {
+      const status = fnosApiBridge.getStatus();
+      if (!status || !status.serverUrl) return false;
+      try {
+        const origin = new URL(status.serverUrl).origin;
+        return originUrl.startsWith(`${origin}/music/api/v1/`);
+      } catch {
+        return false;
+      }
+    })();
+
     let isTargetDomain = false;
     try {
       const parsedUrl = new URL(originUrl);
@@ -3697,11 +3741,15 @@ function setupCorsBypassHandlers() {
       isTargetDomain = false;
     }
 
-    if (isTargetDomain) {
+    if (isTargetDomain || fnosMedia) {
       removeCorsResponseHeaders(responseHeaders);
       responseHeaders['Access-Control-Allow-Origin'] = ['*'];
       responseHeaders['Access-Control-Allow-Headers'] = ['*'];
       responseHeaders['Access-Control-Allow-Methods'] = ['GET, POST, OPTIONS, PUT, DELETE'];
+      if (fnosMedia) {
+        // Range support matters: the gateway answers 206 and the player seeks against it.
+        responseHeaders['Access-Control-Expose-Headers'] = ['Accept-Ranges, Content-Range, Content-Length, Content-Type'];
+      }
     }
 
     callback({ cancel: false, responseHeaders });
@@ -7065,6 +7113,17 @@ ipcMain.handle('kugou-api-request', createSenderGuardedHandler({
   channel: 'kugou-api-request',
   isTrusted: isFirstPartyWindowContents,
   handler: (_event, operation, params) => kugouApiBridge.request(operation, params),
+}));
+ipcMain.handle('fnos-api-status', createSenderGuardedHandler({
+  channel: 'fnos-api-status',
+  isTrusted: isFirstPartyWindowContents,
+  onUntrusted: () => ({ available: true, connected: false, serverUrl: null, username: null }),
+  handler: () => fnosApiBridge.getStatus(),
+}));
+ipcMain.handle('fnos-api-request', createSenderGuardedHandler({
+  channel: 'fnos-api-request',
+  isTrusted: isFirstPartyWindowContents,
+  handler: (_event, operation, params) => fnosApiBridge.request(operation, params),
 }));
 ipcMain.handle('qishui-api-request', (event, operation, params) => {
   if (!isTrustedMainWindowContents(event.sender)) return { ok: false, error: { code: 'unavailable', message: 'Untrusted Qishui request' } };

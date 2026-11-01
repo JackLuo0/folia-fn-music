@@ -7,6 +7,7 @@ import { forgetSettledDrumHits } from '../../services/analysis/drumHits';
 import { clearBalanceRuntime } from '../../services/volumeBalance/balanceRecords';
 import { DualTheme, StageStatus, StageSource, Theme, ThemeMode, type NowPlayingConnectionStatus, type ReplayGainMode } from '../../types';
 import { getNavidromeConfig, saveNavidromeConfig, clearNavidromeConfig, hashPassword, navidromeApi, setNavidromeEnabled, getCachedNavidromeServerProfile, refreshNavidromeServerProfile, getNavidromeConfigOrigin, dismissNavidromeServerPreset } from '../../services/navidromeService';
+import { connectFnos, clearFnosConfig, getFnosConfig, isFnosBridgeAvailable, isFnosEnabled, setFnosEnabled, FnosConnectError } from '../../services/fnosMusicService';
 import { fetchNavidromeServerPreset, markNavidromeConfigAsPresetIfMatching, restoreNavidromeServerPreset } from '../../services/navidromeServerPreset';
 import { NavidromeConfig, NavidromeServerProfile } from '../../types/navidrome';
 import VisPlayground from '../visualizer/window/VisPlayground';
@@ -806,6 +807,64 @@ const SettingsModal: React.FC<SettingsModalProps> = ({
         refreshServerProfile(config);
     };
 
+    // fnOS (飞牛) settings state: same shape as the Navidrome form — the dialog holds the form,
+    // a successful test saves the connection.
+    const [fnosEnabled, setFnosEnabledState] = useState(() => isFnosEnabled());
+    const [fnosUrl, setFnosUrl] = useState('');
+    const [fnosUsername, setFnosUsername] = useState('');
+    const [fnosPassword, setFnosPassword] = useState('');
+    const [fnosTestStatus, setFnosTestStatus] = useState<'idle' | 'testing' | 'success' | 'failed'>('idle');
+    const [fnosConfigured, setFnosConfigured] = useState(false);
+    const [fnosProfile, setFnosProfile] = useState<{ username?: string; trackTotal?: number } | null>(null);
+    const fnosBridgeAvailable = isFnosBridgeAvailable();
+
+    useEffect(() => {
+        const config = getFnosConfig();
+        if (config) {
+            setFnosUrl(config.serverUrl);
+            setFnosUsername(config.username);
+            setFnosConfigured(true);
+        }
+    }, []);
+
+    const testFnosConnection = async () => {
+        if (!fnosBridgeAvailable || !fnosUrl || !fnosUsername || !fnosPassword) {
+            setFnosTestStatus('failed');
+            return;
+        }
+        setFnosTestStatus('testing');
+        try {
+            const { user } = await connectFnos(fnosUrl, fnosUsername, fnosPassword);
+            // The track total doubles as the smoke test: it proves the session can call the API.
+            const { fnosApi } = await import('../../services/fnosMusicService');
+            const trackTotal = await fnosApi.getTrackTotal();
+            setFnosProfile({ username: user?.name || fnosUsername, trackTotal });
+            setFnosConfigured(true);
+            setFnosTestStatus('success');
+            setFnosEnabledState(true);
+            setFnosEnabled(true);
+        } catch (error) {
+            console.warn('[Settings] fnOS connection failed:', error);
+            setFnosProfile(null);
+            setFnosTestStatus('failed');
+        }
+    };
+
+    const handleToggleFnosEnabled = (enabled: boolean) => {
+        setFnosEnabledState(enabled);
+        setFnosEnabled(enabled);
+    };
+
+    const handleClearFnos = () => {
+        void clearFnosConfig();
+        setFnosUrl('');
+        setFnosUsername('');
+        setFnosPassword('');
+        setFnosConfigured(false);
+        setFnosProfile(null);
+        setFnosTestStatus('idle');
+    };
+
     const formatBytes = (bytes: number) => {
         if (bytes === 0) return '0 B';
         const k = 1024;
@@ -1092,6 +1151,21 @@ const SettingsModal: React.FC<SettingsModalProps> = ({
                     setNavidromeUrl,
                     setNavidromeUsername,
                     testNavidromeConnection,
+                },
+                fnos: {
+                    fnosConfigured,
+                    fnosEnabled,
+                    fnosPassword,
+                    fnosProfile,
+                    fnosTestStatus,
+                    fnosUrl,
+                    fnosUsername,
+                    onClearFnos: handleClearFnos,
+                    onToggleFnos: handleToggleFnosEnabled,
+                    setFnosPassword,
+                    setFnosUrl,
+                    setFnosUsername,
+                    testFnosConnection,
                 },
                 discord: {
                     enabled: electronSettings.DISCORD_RICH_PRESENCE_ENABLED,

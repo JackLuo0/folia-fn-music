@@ -103,3 +103,10 @@ public/nebbia-strokes.json
 
 # 本机启动脚本（里面写死了这台机器的便携版 node / git 路径），不进仓库
 start-dev.bat
+
+# 本机打包用的临时配置与产物（含这台机器的绝对路径，不进仓库）
+release/
+build/electron-builder.fn-win.json
+build/beforePack.local.cjs
+build/afterPack.local.cjs
+build/installer.fn.nsh

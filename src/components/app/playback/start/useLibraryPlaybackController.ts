@@ -24,7 +24,7 @@ import {
     getPlaybackSourceRef,
 } from '../../../../utils/appPlaybackGuards';
 import { hydrateNavidromeLyricPayload, resolvePreferredNavidromeLyrics } from '../../../../utils/appNavidromeLyrics';
-import { resolveFnosLyrics } from '../../../../utils/appFnosLyrics';
+import { fnosTrackGuidOf, resolveFnosLyrics } from '../../../../utils/appFnosLyrics';
 import { migrateLyricDataRenderHints } from '../../../../utils/lyrics/renderHints';
 import { migrateMatchedLyricsCarrierRenderHints } from '../../../../utils/lyrics/storageMigration';
 import { autoMatchBestLyric } from '../../../../utils/lyrics/autoMatchBestLyric';
@@ -606,7 +606,9 @@ export function useLibraryPlaybackController({
             }
 
             const config = getNavidromeConfig();
-            const carrierAddressed = Boolean(navidromeSong.navidromeData.streamUrl);
+            // 飞牛曲目（id 形如 `fnos-<guid>`）才有自己的 NAS 歌词与流地址；普通 Navidrome 曲目也带着
+            // streamUrl，不能凭 streamUrl 判断，否则 Navidrome 的歌词与封面都会被当成「NAS 自己会给」而跳过。
+            const carrierAddressed = fnosTrackGuidOf(navidromeSong) !== null;
             if (carrierAddressed) {
                 // 飞牛载体（恢复播放时走这里）：歌词在 NAS 上，不向 Navidrome 服务器要。
                 const fnosLyrics = await resolveFnosLyrics(navidromeSong);
@@ -915,7 +917,8 @@ export function useLibraryPlaybackController({
 
         const shouldNavigateToPlayer = options.shouldNavigateToPlayer ?? true;
         // fnOS (飞牛) 的曲目以 Navidrome 载体形态进来但自带流地址（指向 NAS）：不需要 Navidrome 配置。
-        const carrierAddressed = Boolean(navidromeSong.navidromeData.streamUrl);
+        // 只有 id 是 `fnos-<guid>` 的才是这种曲目 —— 普通 Navidrome 曲目同样带着 streamUrl。
+        const carrierAddressed = fnosTrackGuidOf(navidromeSong) !== null;
         const config = getNavidromeConfig();
         if (!config && !carrierAddressed) {
             setStatusMsg({ type: 'error', text: 'Navidrome not configured' });
@@ -963,12 +966,16 @@ export function useLibraryPlaybackController({
 
             // 服务器上可能本来就没有封面（飞牛没刮到图、文件没内嵌图）：把在线匹配先挂起来，让它和下面的
             // 歌词搜索并行，起播时再收结果——不并行的话它会把起播往后拖。
-            const coverMatchPromise = (!coverUrl && useLyricSettingsStore.getState().autoUseBestLyric)
+            // 封面匹配不受「自动使用最佳歌词」开关影响：那开关管的是歌词，用户关掉歌词自动匹配不代表
+            // 愿意对着一个空封面框；这里只在完全没有封面时补一张，找到就缓存，之后不再请求。
+            const carrierMeta = getProviderSongMetadata(navidromeSong);
+            const carrierArtist = carrierMeta.artists.map(artist => artist.name).filter(Boolean).join(', ');
+            const coverMatchPromise = !coverUrl
                 ? autoMatchCover({
                     title: navidromeSong.name || '',
-                    artist: getProviderSongMetadata(navidromeSong).artists.map(artist => artist.name).filter(Boolean).join(', '),
-                    album: getProviderSongMetadata(navidromeSong).album?.name,
-                    durationMs: getProviderSongMetadata(navidromeSong).durationMs,
+                    artist: carrierArtist,
+                    album: carrierMeta.album?.name,
+                    durationMs: carrierMeta.durationMs,
                 })
                 : null;
 
@@ -989,6 +996,11 @@ export function useLibraryPlaybackController({
             let matchedLyricsSource: SongResult['matchedLyricsSource'] | undefined;
             let matchedLyricsProviderPlatform: SongResult['matchedLyricsProviderPlatform'] | undefined;
 
+            // 「有歌词」要看能不能渲染：NAS 上存着一个只有头部、没有正文的 LRC，或者缓存里是一份空歌词，
+            // 都算没有歌词——否则下面的在线匹配会被这份空歌词挡掉，面板上就是一片空白。
+            if (!hasRenderableLyrics(nextLyrics)) {
+                nextLyrics = null;
+            }
             if (!nextLyrics && !matchData?.noAutoMatch && !matchData?.matchedIsPureMusic) {
                 try {
                     if (!showedLoadingToast && !start.quiet) {
@@ -1000,11 +1012,17 @@ export function useLibraryPlaybackController({
                     const albumName = navidromeMetadata.album?.name || '';
   const settingsLyricSettings = useLyricSettingsStore.getState();
 
+                    if (!settingsLyricSettings.autoUseBestLyric) {
+                        console.info('[AutoLyrics] 跳过在线匹配：设置里关掉了「自动使用最佳歌词」');
+                    }
                     if (settingsLyricSettings.autoUseBestLyric) {
                         const bestMatch = await autoMatchBestLyric(navidromeSong.name, artistName, navidromeMetadata.durationMs, {
                             album: albumName,
                             preferredSource: settingsLyricSettings.preferredAlternativeLyricSource,
                         });
+                        if (!bestMatch) {
+                            console.info(`[AutoLyrics] 各歌词源都没有像样的匹配：「${navidromeSong.name}${artistName ? ` - ${artistName}` : ''}」`);
+                        }
                         if (bestMatch?.isPureMusic) {
                             isAutoMatched = true;
                             autoMatchedLyrics = null;

@@ -12,10 +12,16 @@ import { calculateMatchScoreDetails } from '../utils/lyrics/matchScore';
 // 且分数到 75。宁可没有封面，也不要给用户一张张冠李戴的图。
 
 const COVER_MATCH_SEARCH_LIMIT = 10;
-const COVER_MATCH_MIN_SCORE = 75;
+/**
+ * 封面比歌词宽容：歌名对上、歌手对上就够。歌词错了会显示成别人的词，封面只是一张图，
+ * 而网易云/QQ 对同一首歌常给出不同的专辑名，卡「专辑也要像」会让「同歌不同专辑」的曲目全部匹配不上。
+ * 身份分只看歌名（权重 45）+ 歌手（权重 25），乘上时长系数前满 100，这里取 55 过线。
+ */
+const COVER_MATCH_MIN_IDENTITY_SCORE = 55;
+const COVER_MATCH_MIN_TITLE_ONLY_SIMILARITY = 0.9;
 const COVER_MATCH_TIMEOUT_MS = 2000;
-/** 默认只在网易云找：它的封面最全，且不需要额外授权。 */
-const COVER_MATCH_PROVIDERS: OmniProviderId[] = ['netease', 'qq'];
+/** 网易云的封面最全；QQ、酷狗作为没配置网易云 API 时的兜底。 */
+const COVER_MATCH_PROVIDERS: OmniProviderId[] = ['netease', 'qq', 'kugou'];
 
 export type AutoCoverTarget = {
     title: string;
@@ -44,9 +50,14 @@ export const pickCoverCandidate = (
 
     const best = scored[0];
     if (!best) return null;
-    const reliable = best.details.titleMatched
-        && (best.details.artistMatched || best.details.albumMatched === true)
-        && best.details.score >= COVER_MATCH_MIN_SCORE;
+    const hasArtist = Boolean(target.artist?.trim());
+    // 有歌手就要求歌手对上（专辑名不同不算错），没有歌手标签的歌只能靠歌名高度一致来认。
+    const reliable = best.details.titleMatched && (
+        hasArtist
+            ? best.details.artistMatched
+                && best.details.titleScore + best.details.artistScore >= COVER_MATCH_MIN_IDENTITY_SCORE
+            : best.details.titleSimilarity >= COVER_MATCH_MIN_TITLE_ONLY_SIMILARITY
+    );
     return reliable ? best.song : null;
 };
 
@@ -69,6 +80,7 @@ const withTimeout = async <T>(promise: Promise<T>, timeoutMs: number): Promise<T
 /**
  * 找一张封面：按 provider 顺序搜索，第一个命中就用它。
  * 任何失败（没网、平台未配置、超时）都静默返回 null——封面是锦上添花，不该让播放流程报错。
+ * 失败时打一行 `[AutoCover]` 日志：封面拿不到时，用户能凭它看出是「搜不到」还是「分数不够」。
  */
 export const autoMatchCover = async (
     target: AutoCoverTarget,
@@ -83,16 +95,36 @@ export const autoMatchCover = async (
     for (const providerId of providers) {
         const page = await withTimeout(
             omni.searchProviderSongs(providerId, query, { limit: COVER_MATCH_SEARCH_LIMIT, offset: 0 })
-                .catch(() => null),
+                .catch((error) => {
+                    console.info(`[AutoCover] ${providerId} 搜索失败：「${query}」`, error?.message ?? error);
+                    return null;
+                }),
             options.timeoutMs ?? COVER_MATCH_TIMEOUT_MS,
         );
-        if (!page?.items?.length) continue;
+        if (!page?.items?.length) {
+            console.info(`[AutoCover] ${providerId} 无结果：「${query}」`);
+            continue;
+        }
 
         const candidate = pickCoverCandidate(page.items, target);
-        if (!candidate) continue;
+        if (!candidate) {
+            const best = page.items
+                .map(song => ({ song, details: calculateMatchScoreDetails({ ...target, durationMs: target.durationMs ?? 0 }, song) }))
+                .sort((a, b) => b.details.score - a.details.score)[0];
+            console.info(
+                `[AutoCover] ${providerId} 候选 ${page.items.length} 首，最高 ${best?.details.score ?? 0} 分未达标：`
+                + `「${best?.song.name ?? ''}」title=${best?.details.titleSimilarity.toFixed(2)} artist=${best?.details.artistSimilarity.toFixed(2)}`,
+            );
+            continue;
+        }
         const coverUrl = getProviderSongMetadata(candidate, providerId).coverUrl;
-        if (!coverUrl) continue;
+        if (!coverUrl) {
+            console.info(`[AutoCover] ${providerId} 命中的歌没有封面：「${candidate.name}」`);
+            continue;
+        }
+        console.info(`[AutoCover] ${providerId} 命中：「${candidate.name}」→ ${coverUrl}`);
         return { coverUrl: coverUrl.replace(/^http:/, 'https:'), song: candidate, providerId };
     }
+    console.info(`[AutoCover] 全部平台都没找到：「${query}」`);
     return null;
 };

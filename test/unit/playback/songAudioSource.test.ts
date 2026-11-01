@@ -107,6 +107,19 @@ describe('the audio of a Navidrome song', () => {
         expect(env.asked).toEqual(['server song n1']);
     });
 
+    it('still asks the server for a song that carries a stream URL of its own, unless it came from the NAS', () => {
+        // 飞牛曲目也走 Navidrome 载体形态：它们带着指向 NAS 的 streamUrl，普通 Navidrome 曲目同样带。
+        const withOwnUrl = { ...aNavidromeSong(), navidromeData: { ...aNavidromeSong().navidromeData, streamUrl: 'https://navi.test/own/n1' } };
+        expect(loadNavidromeSongAudio(navidromeConfig, withOwnUrl).streamUrl).toBe('https://navi.test/stream/n1');
+        expect(env.asked).toEqual(['server song n1']);
+
+        env.asked.length = 0;
+        const fromNas = { ...aNavidromeSong(), id: 'fnos-abc', navidromeData: { ...aNavidromeSong().navidromeData, id: 'fnos-abc', streamUrl: 'http://nas.test/stream/abc' } };
+        const audio = loadNavidromeSongAudio(navidromeConfig, fromNas);
+        expect(audio.streamUrl).toBe('http://nas.test/stream/abc');
+        expect(env.asked).toEqual([]);
+    });
+
     it('writes the server\'s replay gain onto the song when it is waited for, and leaves the song alone when the server has none', async () => {
         const song = aNavidromeSong();
         env.serverSong = { replayGain: { trackGain: -4 } };

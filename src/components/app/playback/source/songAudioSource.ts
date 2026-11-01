@@ -15,6 +15,7 @@ import {
     isNavidromePlaybackSong,
     resolveNavidromePlaybackCarrier,
 } from '../../../../utils/appPlaybackGuards';
+import { fnosTrackGuidOf } from '../../../../utils/appFnosLyrics';
 
 // src/components/app/playback/source/songAudioSource.ts
 //
@@ -96,7 +97,8 @@ export const loadNavidromeSongAudio = (config: NavidromeConfig, navidromeSong: N
     const songId = navidromeSong.navidromeData.id;
     // fnOS (飞牛) 的曲目走同一个 Navidrome 载体形态，但自带流地址（指向 NAS，鉴权在会话 cookie 里）：
     // 有现成的 streamUrl 就直接用，不再向 Navidrome 服务器重建地址、也不再向它要 replay gain。
-    const carrierStreamUrl = navidromeSong.navidromeData.streamUrl;
+    // 判断必须按 id 前缀（`fnos-<guid>`）：普通 Navidrome 曲目也带着 streamUrl。
+    const carrierStreamUrl = fnosTrackGuidOf(navidromeSong) !== null ? (navidromeSong.navidromeData.streamUrl || '') : '';
     const isCarrierAddressed = Boolean(carrierStreamUrl);
     const streamUrl = isCarrierAddressed ? carrierStreamUrl : navidromeApi.getStreamUrl(config, songId);
     const serverSong = isCarrierAddressed ? null : navidromeApi.getSong(config, songId);

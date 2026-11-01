@@ -43,6 +43,23 @@ describe('auto cover match', () => {
         expect(picked).toBeNull();
     });
 
+    it('accepts a title+artist match even when the online album name differs', () => {
+        // 网易云/QQ 常把同一首歌放在不同的专辑名里，按 75 分卡会让这类歌永远匹配不到封面。
+        const picked = pickCoverCandidate([
+            song('Melody (Original mix)', 'As h', 'Melody - Single'),
+        ], target);
+
+        expect(picked?.name).toBe('Melody (Original mix)');
+    });
+
+    it('refuses a same-title song by another artist', () => {
+        const picked = pickCoverCandidate([
+            song('Melody (Original mix)', 'Someone Else', 'Melody - Single'),
+        ], target);
+
+        expect(picked).toBeNull();
+    });
+
     it('returns an https cover from the first provider that finds the song', async () => {
         const search = vi.mocked(omni.searchProviderSongs);
         search.mockResolvedValueOnce({

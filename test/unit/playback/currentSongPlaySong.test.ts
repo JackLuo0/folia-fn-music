@@ -359,7 +359,8 @@ describe('playSong and the current song (online)', () => {
         usePlaybackStore.setState({ currentSong: songA, playQueue: [songA, songB] });
         vi.mocked(removeFromCache).mockClear();
         emptyThePlayer(refs);
-        expect(vi.mocked(removeFromCache).mock.calls.map(([key]) => key).sort()).toEqual(['last_queue', 'last_song']);
+        // `last_is_fm` 也一起清：电台开关属于被恢复的那份播放状态，队列没了它也不该留下。
+        expect(vi.mocked(removeFromCache).mock.calls.map(([key]) => key).sort()).toEqual(['last_is_fm', 'last_queue', 'last_song']);
     });
 });
 

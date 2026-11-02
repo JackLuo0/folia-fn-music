@@ -39,6 +39,8 @@ export type BravaisHomeToolId =
     | 'directory'
     | 'manage-hidden'
     | 'refresh-navidrome'
+    | 'refresh-fnos'
+    | 'roam-fnos'
     | 'refresh-explore'
     | 'queue'
     | 'player'

@@ -116,6 +116,7 @@ const HOME_ACTIONS: readonly LibraryHomeActionId[] = [
     'home-refresh-folders',
     'home-import-playlist',
     'home-refresh-navidrome',
+    'home-refresh-fnos',
     'explore-collect',
     'explore-save-to-playlist',
 ];

@@ -11,6 +11,7 @@ import {
     RefreshCw,
     Search,
     Settings,
+    Shuffle,
 } from 'lucide-react';
 import type { BravaisHomeSeam, BravaisHomeShortcut, BravaisHomeTool, BravaisHomeToolId } from './bravaisHomeModels';
 import { BRAVAIS_SPECIAL_ICONS } from './bravaisSpecialIcons';
@@ -48,6 +49,9 @@ const TOOL_ICONS: Record<BravaisHomeToolId, React.ComponentType<{ 'aria-hidden'?
     directory: FolderTree,
     'manage-hidden': EyeOff,
     'refresh-navidrome': RefreshCw,
+    'refresh-fnos': RefreshCw,
+    // 飞牛漫游（从 NAS 随机取一批歌当私人 FM 起播）：与 grid 首页飞牛视图的漫游按钮同一个图标。
+    'roam-fnos': Shuffle,
     'refresh-explore': RefreshCw,
     // 进 Lattice（播放队列）：与 grid 首页 Grid3D 的 Lattice 入口同一个图标（home-lattice-pill）。
     queue: PanelsTopLeft,

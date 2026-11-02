@@ -6095,8 +6095,8 @@ async function setMainWindowTransparentModeFromRemote(enabled) {
   return setMainWindowTransparentMode(enabled, handoff);
 }
 
-// Local music backends: the NetEase router, the QQ API server, the stage server, the OBS browser
-// source and the lyric service. They are started after the window is visible, because each of them
+// Local music backends: the two platform API servers, the stage server, the OBS browser source and
+// the lyric service. They are started after the window is visible, because each of them
 // reads/unpacks files and binds a port — work that used to delay the first frame. Every failure is
 // logged and swallowed here: a backend that cannot start must break its own feature, never the UI.
 async function startMusicBackends() {
@@ -6206,7 +6206,7 @@ app.whenReady().then(async () => {
 
   setupAutoUpdater();
   // The music backends are started AFTER the window exists (see startMusicBackends below). They read
-  // and unpack files off disk and bind local ports; requiring the QQ API package alone costs tens of
+  // and unpack files off disk and bind local ports; requiring the platform API package alone costs tens of
   // seconds on a machine with an antivirus scanning every read, and awaiting it here left the window
   // hidden behind a splash until it finished — which reads as "the app is stuck".
   ensureTray();

@@ -13,10 +13,13 @@ import type {
     LibraryHomeTabKey,
     LibraryLocalDirectoryTreesResource,
     LibraryNavidromeHomeResource,
+    LibraryFnosHomeResource,
 } from '../../core/home/homeModel.contract';
 import type { LibraryDeclaredActions, LibraryHomeActionId } from '../../core/suite/suite.contract';
 import { resolveLocalHomeActions, type LocalHomeRow } from '../../core/home/localHomeModel';
 import { isNavidromeHomeSection, resolveNavidromeCollectionType } from '../../core/home/navidrome/navidromeHomeModel';
+import { isFnosHomeSection, resolveFnosCollectionType } from '../../core/home/fnos/fnosHomeModel';
+import { useLibraryHomeFnos } from '../../core/home/fnos/useLibraryHomeFnos';
 import type { LibraryHomeOnlineList } from '../../core/home/online/useLibraryHomeOnline';
 import { useLibraryHomeLocal, useLocalDirectoryTrees, useLocalHomeBatchConfig } from '../../core/home/useLibraryHomeLocal';
 import { useLibraryHomeNavidrome } from '../../core/home/navidrome/useLibraryHomeNavidrome';
@@ -355,6 +358,82 @@ export const LibraryTuiNavidromeList: React.FC<LibraryTuiListCommonProps & {
                 isLoading={isLoading}
                 emptyMessage={navidrome.emptyMessage}
                 onOpen={card => homeActions.openNavidromeCard(card, resolveNavidromeCollectionType(section, card.id), onOpenGridView)}
+            />
+        </>
+    );
+};
+
+/**
+ * 飞牛音乐（fnOS）列表：与 Navidrome 同一套（概览资源、五个 section、刷新），数据来自 core/home/fnos；
+ * 打开卡片走 homeActions.openFnosCard（集合类型按 section 判定）。漫游是 grid 首页的按钮，TUI 没有播放端口，不做。
+ */
+export const LibraryTuiFnosList: React.FC<LibraryTuiListCommonProps & {
+    overview: LibraryFnosHomeResource;
+    onOpenSettings?: () => void;
+}> = ({ overview, onOpenSettings, homeActions, onOpenGridView, directoryKey, hiddenScope, ...common }) => {
+    const { t } = useTranslation();
+    const fnos = useLibraryHomeFnos(overview);
+    const { config, section, setSection, isLoading } = fnos;
+    const canRefresh = common.declaredActions.actions.includes('home-refresh-fnos');
+    const actions = canRefresh ? fnos.actions : [];
+
+    useLibraryHomeListRegistration({
+        enabled: Boolean(config),
+        getState: (): LibraryHomeListState => ({
+            tab: 'fnos',
+            directoryKey,
+            hiddenScope,
+            sections: fnos.sections.map(entry => ({ id: entry.key, label: entry.label, active: entry.active })),
+            items: fnos.items,
+            isLoading,
+            actions: actions.map(action => ({ id: action.id, label: t(action.labelKey) || action.fallbackLabel || '', disabled: action.disabled })),
+            batchSelectionType: null,
+        }),
+        setSection: id => {
+            if (!isFnosHomeSection(id)) return false;
+            setSection(id);
+            return true;
+        },
+        runAction: id => {
+            const action = actions.find(candidate => candidate.id === id);
+            if (!action || action.disabled) return false;
+            void fnos.refresh();
+            return true;
+        },
+    });
+
+    if (!config) {
+        return (
+            <StatusText status="fnos-not-connected">
+                <span>{t('fnos.notConnected') || 'fnOS Music is not connected.'}</span>
+                {onOpenSettings ? (
+                    <button type="button" onClick={onOpenSettings} className="self-start opacity-70 hover:opacity-100">
+                        {`[${t('fnos.settingsTitle') || 'Connect fnOS Music'}]`}
+                    </button>
+                ) : null}
+            </StatusText>
+        );
+    }
+
+    return (
+        <>
+            <ActionBar
+                actions={actions.map(action => ({
+                    id: action.id,
+                    label: t(action.labelKey) || action.fallbackLabel || '',
+                    disabled: action.disabled,
+                    pending: action.pending,
+                }))}
+                onRun={() => void fnos.refresh()}
+            />
+            <LibraryTuiDirectory
+                {...common}
+                directoryKey={directoryKey}
+                hiddenScope={hiddenScope}
+                items={fnos.items}
+                isLoading={isLoading}
+                emptyMessage={fnos.emptyMessage}
+                onOpen={card => homeActions.openFnosCard(card, resolveFnosCollectionType(section, card.id), onOpenGridView)}
             />
         </>
     );

@@ -22,7 +22,7 @@ export type LibraryHomeSpecialKind =
     | 'navidrome-favorites';
 
 /** 卡片来自哪个来源（同一种身份字段在不同来源里含义不同：本地「我喜欢」与 Navidrome 虚拟歌单都是 isVirtual 的歌单）。 */
-export type LibraryHomeCardSource = 'online' | 'local' | 'navidrome';
+export type LibraryHomeCardSource = 'online' | 'local' | 'navidrome' | 'fnos';
 
 /** 固定的先后（直达入口按它排）。 */
 export const LIBRARY_HOME_SPECIAL_ORDER: readonly LibraryHomeSpecialKind[] = [
@@ -60,6 +60,10 @@ export const resolveLibraryHomeSpecial = (card: SpecialCardFields, source: Libra
         case 'navidrome':
             if (card.id === NAVIDROME_RANDOM_PLAYLIST_ID) return 'navidrome-random';
             if (card.id === NAVIDROME_FAVORITES_PLAYLIST_ID) return 'navidrome-favorites';
+            return null;
+        // 飞牛：墙上的歌单 / 风格卡与本地、Navidrome 的 id 空间不同（虚拟「收藏」与风格页的「全部歌曲」是
+        // core/home/fnos 自己的常量），还没有为它们定义直达入口的种类；磁贴的类型标签仍按 type 画。
+        case 'fnos':
             return null;
     }
     return null;

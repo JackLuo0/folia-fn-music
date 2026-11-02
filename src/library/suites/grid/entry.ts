@@ -42,6 +42,7 @@ const GRID_HOME_ACTIONS: readonly LibraryHomeActionId[] = [
     'home-refresh-folders',
     'home-import-playlist',
     'home-refresh-navidrome',
+    'home-refresh-fnos',
 ];
 
 // 账户：切换确认框（GridAccountSurface）；登录（二维码或浏览器、QQ 两步选方式、重来、关闭、失败详情与诊断、本地服务

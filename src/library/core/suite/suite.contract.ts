@@ -107,6 +107,7 @@ export type LibraryActionId =
  * | directory-manage-hidden / directory-toggle-hidden | manage-hidden / toggle-hidden |
  * | home-import-folder / home-refresh-folders / home-import-playlist | 本地列表的 import-folder / refresh-folders / import-playlist |
  * | home-refresh-navidrome | Navidrome 列表的 refresh |
+ * | home-refresh-fnos | 飞牛列表的 refresh |
  * | explore-collect / explore-save-to-playlist | 探索页歌曲卡片上的加入速记簿 / 收藏到歌单（宿主的播放端口给了 collectTracks / pickPlaylistFor，与集合页的 collect / save-to-playlist 同一对） |
  */
 export type LibraryHomeActionId =
@@ -125,6 +126,7 @@ export type LibraryHomeActionId =
     | 'home-refresh-folders'
     | 'home-import-playlist'
     | 'home-refresh-navidrome'
+    | 'home-refresh-fnos'
     | 'explore-collect'
     | 'explore-save-to-playlist';
 

@@ -37,7 +37,7 @@ export const PLATFORM_NAME_PLACES: Record<string, PlatformNamePlace> = {
     'electron/backendLifecycle.cjs': { n: { netease: 1, qq: 1 }, kind: 'doc' },
     'electron/linuxPasswordStore.cjs': { n: { qq: 1, kugou: 1 }, kind: 'main' },
     'electron/loginBackendIpc.cjs': { n: { netease: 6, qq: 6 }, kind: 'main', why: 'the IPC channels of the two embedded backends and the table that finds a backend by its platform id' },
-    'electron/main.cjs': { n: { netease: 8, qq: 15, kugou: 25, bodian: 12, ytm: 23, spotify: 24, qishui: 10 }, kind: 'main', why: 'starts each platform\'s local service and bridge, its IPC channels, its media hosts; raised by the upstream merge 2026-10-17; spotify +1 for the list of bridges a quit waits for (2026-10-22)' },
+    'electron/main.cjs': { n: { netease: 8, qq: 17, kugou: 25, bodian: 12, ytm: 23, spotify: 24, qishui: 10 }, kind: 'main', why: 'starts each platform\'s local service and bridge, its IPC channels, its media hosts; raised by the upstream merge 2026-10-17; spotify +1 for the list of bridges a quit waits for (2026-10-22); qq +2 for the deferred startup logging its own failure and naming its status channel beside the other one (2026-11-02)' },
     'electron/networkRecorder.cjs': { n: { netease: 4, qq: 3 }, kind: 'main', why: 'the hosts by which a request is filed under the backend that sent it' },
     'electron/preload.cjs': { n: { netease: 6, qq: 5, kugou: 2, bodian: 1, ytm: 1, spotify: 1, qishui: 1 }, kind: 'main', why: 'the bridge methods and IPC channels of each platform' },
     'electron/stageApi.cjs': { n: { netease: 18 }, kind: 'main', why: 'the stage API: its lyric source type, its search through the local service, and the provider a bare numeric song id belongs to' },

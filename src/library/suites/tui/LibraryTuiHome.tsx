@@ -5,20 +5,22 @@ import type { LibraryHomeTabKey } from '../../core/home/homeModel.contract';
 import { cycleIndex, isOnlineHomeTab, resolveHomeSourceGroups, type LibraryHomeSourceGroup } from '../../core/home/homeSources';
 import { LOCAL_HOME_SECTIONS, localHomeSectionOfRow } from '../../core/home/localHomeModel';
 import { NAVIDROME_HOME_SECTIONS } from '../../core/home/navidrome/navidromeHomeModel';
+import { FNOS_HOME_SECTIONS } from '../../core/home/fnos/fnosHomeModel';
 import { useLibraryHomeSources } from '../../core/home/useLibraryHomeSources';
 import { useLibraryHomeOnline } from '../../core/home/online/useLibraryHomeOnline';
 import { useLibraryHomeActions } from '../../core/home/useLibraryHomeActions';
 import { useLibraryHomeDirectory } from '../../core/home/useLibraryHomeDirectory';
 import { useLibraryHomeTabsRegistration } from '../../core/home/useLibraryHomeSurfaceRegistration';
 import { useNavidromeHomeSectionStore } from '../../core/home/navidrome/useNavidromeHomeSectionStore';
+import { useFnosHomeSectionStore } from '../../core/home/fnos/useFnosHomeSectionStore';
 import { useThemeSettingsStore } from '../../../stores/useThemeSettingsStore';
-import { LibraryTuiLocalList, LibraryTuiNavidromeList, LibraryTuiOnlineList } from './LibraryTuiHomeLists';
+import { LibraryTuiFnosList, LibraryTuiLocalList, LibraryTuiNavidromeList, LibraryTuiOnlineList } from './LibraryTuiHomeLists';
 import type { LibraryTuiPromptRequest } from './LibraryTuiPrompt';
 import { useLibraryTuiHomePageKeys } from './useLibraryTuiHomeKeyboard';
 
 // src/library/suites/tui/LibraryTuiHome.tsx
-// 首页 surface 的 TUI 实现（开发版）：顶上两行等宽的页签——来源（在线 / 本地 / Navidrome，可用性与不可用原因来自
-// 首页模型）与来源下的分区（在线的歌单 / 电台 / 专辑，本地四个 section，Navidrome 五个 section）——下面是当前
+// 首页 surface 的 TUI 实现（开发版）：顶上两行等宽的页签——来源（在线 / 本地 / Navidrome / 飞牛，可用性与不可用原因来自
+// 首页模型）与来源下的分区（在线的歌单 / 电台 / 专辑，本地四个 section，Navidrome 与飞牛各五个 section）——下面是当前
 // 目录的列表（LibraryTuiDirectory）。来源、页签、在线列表、首页资源与动作都来自 Library Core（与网格的 Grid3D 用
 // 同一套绑定、同一份首页资源，所以切 suite 不重新请求）；页签条交给首页 surface 句柄（useLibraryHomeTabsRegistration）。
 // 在线页签未登录时是平台列表（LibraryTuiAccountList），已登录时 F2 打开它（切换平台、登出）；扫码登录框与切换确认由
@@ -64,6 +66,8 @@ const LibraryTuiHome: React.FC<LibraryHomeSurfaceProps> = (props) => {
     });
     const navidromeSection = useNavidromeHomeSectionStore(state => state.section);
     const setNavidromeSection = useNavidromeHomeSectionStore(state => state.setSection);
+    const fnosSection = useFnosHomeSectionStore(state => state.section);
+    const setFnosSection = useFnosHomeSectionStore(state => state.setSection);
 
     const selectTab = (key: LibraryHomeTabKey) => {
         const target = tabs.find(candidate => candidate.key === key);
@@ -81,7 +85,7 @@ const LibraryTuiHome: React.FC<LibraryHomeSurfaceProps> = (props) => {
     });
 
     const groups = useMemo(() => resolveHomeSourceGroups(tabs), [tabs]);
-    const activeSource: LibraryHomeSourceGroup['source'] = isOnlineHomeTab(tab) ? 'online' : tab === 'local' ? 'local' : 'navidrome';
+    const activeSource: LibraryHomeSourceGroup['source'] = isOnlineHomeTab(tab) ? 'online' : tab === 'local' ? 'local' : tab === 'fnos' ? 'fnos' : 'navidrome';
     const sourceLabel = (group: LibraryHomeSourceGroup) => (
         group.source === 'online' ? online.providerLabel : group.tabs[0]?.label ?? group.source
     );
@@ -108,11 +112,17 @@ const LibraryTuiHome: React.FC<LibraryHomeSurfaceProps> = (props) => {
                 label: t(section.labelKey) || (section.fallbackLabelKey ? t(section.fallbackLabelKey) : section.key),
                 active: section.key === localSectionKey,
             }))
-            : NAVIDROME_HOME_SECTIONS.map(section => ({
-                key: section.key,
-                label: t(section.labelKey),
-                active: section.key === navidromeSection,
-            }));
+            : activeSource === 'fnos'
+                ? FNOS_HOME_SECTIONS.map(section => ({
+                    key: section.key,
+                    label: t(section.labelKey) || section.fallback,
+                    active: section.key === fnosSection,
+                }))
+                : NAVIDROME_HOME_SECTIONS.map(section => ({
+                    key: section.key,
+                    label: t(section.labelKey),
+                    active: section.key === navidromeSection,
+                }));
     const selectSection = (key: string) => {
         setPrompt(null);
         if (activeSource === 'online') {
@@ -120,6 +130,9 @@ const LibraryTuiHome: React.FC<LibraryHomeSurfaceProps> = (props) => {
         } else if (activeSource === 'local') {
             const section = LOCAL_HOME_SECTIONS.find(candidate => candidate.key === key);
             if (section) setLocalMusicState(previous => ({ ...previous, activeRow: section.row }));
+        } else if (activeSource === 'fnos') {
+            const section = FNOS_HOME_SECTIONS.find(candidate => candidate.key === key);
+            if (section) setFnosSection(section.key);
         } else {
             const section = NAVIDROME_HOME_SECTIONS.find(candidate => candidate.key === key);
             if (section) setNavidromeSection(section.key);
@@ -247,6 +260,12 @@ const LibraryTuiHome: React.FC<LibraryHomeSurfaceProps> = (props) => {
                     setActiveRow={row => setLocalMusicState(previous => ({ ...previous, activeRow: row }))}
                     treesResource={homeResources.localDirectoryTrees}
                     directoryActions={directoryActions}
+                />
+            ) : activeSource === 'fnos' ? (
+                <LibraryTuiFnosList
+                    {...common}
+                    overview={homeResources.fnosOverview}
+                    onOpenSettings={props.onOpenSettings ? () => props.onOpenSettings?.('help') : undefined}
                 />
             ) : (
                 <LibraryTuiNavidromeList

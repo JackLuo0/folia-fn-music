@@ -60,6 +60,7 @@ const tui: LibrarySuiteManifest = {
                     'home-refresh-folders',
                     'home-import-playlist',
                     'home-refresh-navidrome',
+                    'home-refresh-fnos',
                 ],
             },
             collection: {

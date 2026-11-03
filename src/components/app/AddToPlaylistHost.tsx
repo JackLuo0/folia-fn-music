@@ -51,6 +51,10 @@ const navidromeIdOf = (song: SongResult) => resolveNavidromePlaybackCarrier(song
 const describeSong = (song: SongResult | null, hasOnlinePlaylists: boolean) => {
     const isStage = Boolean(song && (song as any).isStage === true);
     const isNavidrome = Boolean(song && (song as any).isNavidrome === true);
+    // 飞牛（fnOS）的曲目以 Navidrome 载体形态进来（id 是 `fnos-<guid>`），但它那台 NAS 上没有 Folia 能写的
+    // 歌单：网关只有 playlist-list / playlist-tracks（读），没有增删接口。所以它只走「收藏」那一行，
+    // 不能把 Navidrome 服务器的歌单摆给它 —— 选了必然失败。
+    const isFnos = Boolean(song && String((song as any).id ?? '').startsWith('fnos-'));
     const isLocal = Boolean(song && !isNavidrome && (((song as any).isLocal === true) || Boolean((song as any).localRef?.songId)));
     const playbackSourceRef = song ? getPlaybackSourceRef(song) : null;
     const isOnline = playbackSourceRef?.kind === 'online';
@@ -59,11 +63,11 @@ const describeSong = (song: SongResult | null, hasOnlinePlaylists: boolean) => {
     // 「我喜欢」是选择器里单独的一行（走平台的红心，不是往歌单里加）：有的平台的喜欢列表根本不是歌单。
     const canLike = Boolean(song && isOnline && omni.canLikeSong(song));
     return {
-        isNavidrome, isLocal, isOnline, canAddOnlineSong, canCreateOnline, canLike,
+        isNavidrome, isFnos, isLocal, isOnline, canAddOnlineSong, canCreateOnline, canLike,
         onlineProviderLabel: playbackSourceRef?.kind === 'online' ? omni.getProviderLabel(playbackSourceRef.providerId) : '',
         isApplicable: Boolean(song && !isStage && (isLocal || isOnline || isNavidrome)),
         // Local, Navidrome and some online providers can make a playlist on the spot, so having
-        // none is not a refusal there.
+        // none is not a refusal there. (飞牛只有收藏那一行，但那一行确实能写。)
         canAdd: isLocal || (isOnline && ((canAddOnlineSong && (hasOnlinePlaylists || canCreateOnline)) || canLike)) || isNavidrome,
     };
 };
@@ -125,8 +129,9 @@ export const AddToPlaylistHost: React.FC<AddToPlaylistHostProps> = ({
         [accounts, shownSong],
     );
     const shown = describeSong(shownSong, shownPlaylistCount > 0);
-    const { isNavidrome, isLocal, isOnline, canCreateOnline, canLike, onlineProviderLabel, isApplicable, canAdd } = describeSong(currentSong, songPlaylists.length > 0);
-    const needsNavidromePlaylists = isNavidrome || shown.isNavidrome;
+    const { isNavidrome, isFnos, isLocal, isOnline, canCreateOnline, canLike, onlineProviderLabel, isApplicable, canAdd } = describeSong(currentSong, songPlaylists.length > 0);
+    // 飞牛的歌不进 Navidrome 的歌单列表：那台 NAS 上没有 Folia 写得进去的歌单（见 describeSong）。
+    const needsNavidromePlaylists = (isNavidrome && !isFnos) || (shown.isNavidrome && !shown.isFnos);
 
     const refreshNavidromePlaylists = useCallback(async () => {
         const { getNavidromeConfig, navidromeApi } = await import('../../services/navidromeService');

@@ -7,6 +7,7 @@ import { getPlaybackSongKey, getPlaybackSourceRef } from '../../../../utils/appP
 import { usePlaybackStore } from '../../../../stores/usePlaybackStore';
 import { getObservedMedia, type ObservedMedia } from '../../../../services/hifi/hifiMediaShim';
 import { getNavidromeConfig } from '../../../../services/navidromeService';
+import { fnosMediaConfig } from '../../../../services/fnosMusicService';
 
 // src/components/app/home/explore/useRecentPlaysRecorder.ts
 // Writes Folia's own record of the songs played here (recentPlays.ts). A song (of an online
@@ -25,6 +26,18 @@ export const LISTENING_SECONDS_AT_MOST = 4 * 60;
 export const USUAL_SONG_SECONDS = 4 * 60;
 /** A step of the playing position larger than this is a seek, not sound. */
 const MAX_STEP_SECONDS = 2;
+
+/**
+ * Which play account a song of a server belongs under (`navidromePlayAccount`). 飞牛（fnOS）的曲目复用
+ * Navidrome 的载体形态（id 是 `fnos-<guid>`），但它的账户是 NAS 上的那个用户：拿 Navidrome 的配置去算，
+ * 飞牛的播放会落进 Navidrome 的账户键（没配 Navidrome 时更是一个空账户），两套曲库的最近播放因此混在
+ * 一起，换账户时又会互相丢。按 id 前缀分，和播放链路里判别载体的做法一致。
+ */
+const playAccountOf = (song: SongResult): string => (
+    String(song.id ?? '').startsWith('fnos-')
+        ? navidromePlayAccount(fnosMediaConfig())
+        : navidromePlayAccount(getNavidromeConfig())
+);
 
 type UseRecentPlaysRecorderParams = {
     audioRef: RefObject<HTMLAudioElement | null>;
@@ -94,7 +107,7 @@ export const useRecentPlaysRecorder = ({ audioRef, currentSong, activeDeck }: Us
             // song's is the user at its server; a local file has none.
             const accountId = source.kind === 'online'
                 ? String(useOnlineProviderAccountStore.getState().accounts[source.providerId]?.user?.id ?? '')
-                : source.kind === 'navidrome' ? navidromePlayAccount(getNavidromeConfig()) : '';
+                : source.kind === 'navidrome' ? playAccountOf(heard) : '';
             if (reports === 0) noteSongPlayed(heard, accountId);
             else noteSongListened(heard, accountId, lengthOf(audio, heard) * 1000, reports > 1);
         });

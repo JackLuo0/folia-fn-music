@@ -41,6 +41,7 @@ export type BravaisHomeToolId =
     | 'refresh-navidrome'
     | 'refresh-fnos'
     | 'roam-fnos'
+    | 'all-tracks-fnos'
     | 'refresh-explore'
     | 'queue'
     | 'player'

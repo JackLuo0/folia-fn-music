@@ -144,6 +144,7 @@ const HomePage: React.FC = () => {
                             {t('options.gridViewCardFalloffReset')}
                         </Button>
                     )}
+                    foot={t('options.gridViewCardScopeNote')}
                     preview={(
                         <GridCardsPreview
                             minScale={grid.minCardScale}

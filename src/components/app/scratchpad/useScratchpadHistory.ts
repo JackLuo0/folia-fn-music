@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { navidromePlayAccount, recentPlayRecordsOf, watchRecentPlays, type PlayScope, type RecentPlay } from '../home/explore/recentPlays';
 import { omni } from '../../../services/onlineMusic/omni';
 import { getNavidromeConfig } from '../../../services/navidromeService';
+import { fnosMediaConfig } from '../../../services/fnosMusicService';
 import { useOnlineProviderAccountStore } from '../../../stores/useOnlineProviderAccountStore';
 import { getPlaybackSongKey } from '../../../utils/appPlaybackGuards';
 import { mergeRecentPlays } from './historyDays';
@@ -25,12 +26,16 @@ export const useScratchpadHistory = (): RecentPlay[] => {
     return useMemo(() => {
         // version、registryVersion、accounts 不在式子里，只在依赖里：它们一变就重读。
         const navidromeAccount = navidromePlayAccount(getNavidromeConfig());
+        // 飞牛（fnOS）的播放记在 NAS 那个用户下（见 useRecentPlaysRecorder 的 playAccountOf），
+        // 和 Navidrome 的账户键并列读回来；同一个键就不重复读。
+        const fnosAccount = navidromePlayAccount(fnosMediaConfig());
         const scopes: PlayScope[] = [
             ...omni.getProviderSummaries().map((summary): PlayScope => (
                 { kind: 'online', providerId: summary.providerId, accountId: String(summary.user?.id ?? '') }
             )),
             { kind: 'local' },
             ...(navidromeAccount ? [{ kind: 'navidrome', accountId: navidromeAccount } as const] : []),
+            ...(fnosAccount && fnosAccount !== navidromeAccount ? [{ kind: 'navidrome', accountId: fnosAccount } as const] : []),
         ];
         const lists = scopes.map(recentPlayRecordsOf);
         return mergeRecentPlays(lists, play => getPlaybackSongKey(play.song));

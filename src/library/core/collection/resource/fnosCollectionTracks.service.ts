@@ -83,9 +83,10 @@ export const resolveFnosGridViewTracks = async (
             const tracks = await loadFnosTrackPages((page, size) => fnosApi.getArtistTracks(descriptor.id, page, size));
             return { tracks: buildFnosQueue(tracks), failed: !tracks.length };
         }
-        // favorites：首页虚拟收藏卡片。
-        const page = await fnosApi.getFavorites();
-        return { tracks: buildFnosQueue(page.list || []), failed: !(page.list || []).length };
+        // favorites：首页虚拟收藏卡片。同样按页读完（收藏多的人不止一页）；
+        // 空收藏是「空」，不是读失败——真正的接口错误走下面的 catch。
+        const tracks = await loadFnosTrackPages((page, size) => fnosApi.getFavorites(page, size));
+        return { tracks: buildFnosQueue(tracks), failed: false };
     } catch (error) {
         console.error('[LibraryUi] Failed to load the fnOS collection tracks:', error);
         return { tracks: [], failed: true };

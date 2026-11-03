@@ -140,6 +140,8 @@ export type LibraryHomeCard = {
     name: string;
     type?: string;
     coverUrl?: string;
+    /** 墙上类型徽标的自定义文字（缺省按 kind 的通用标签，如「歌单」）；风格这类有自己种类的集合用。 */
+    badgeLabel?: string;
     description?: string;
     summary?: string;
     trackCount?: number;
@@ -278,7 +280,9 @@ export type LibraryFnosHomeData = {
     favoriteTracks: FnosTrack[];
     /** 风格（`/genre/list`）：曲目的 genre 标签聚合出来的条目。 */
     genres: FnosGenre[];
-    /** 曲库总曲目数（「全部歌曲」卡片上的数字）。 */
+    /** 整个曲库的曲目（按页读完）：「全部歌曲」section 就是这些歌一张一张的卡。 */
+    tracks: FnosTrack[];
+    /** 曲库总曲目数（平铺「全部歌曲」时用的计数）。 */
     totalTracks: number;
 };
 

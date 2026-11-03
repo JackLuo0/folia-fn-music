@@ -166,7 +166,7 @@ export default {
       "localTitle": "Belum ada musik lokal yang diimpor",
       "localBody": "Pilih “{{action}}” di menu “⋯” pada strip info, lalu folder, album, dan artis Anda akan memenuhi dinding ini."
     },
-    "special": {"liked": "Lagu Disukai", "cloud": "Cloud Drive", "personal-fm": "FM Pribadi", "daily": "Harian", "all-songs": "Semua Lagu", "local-favorites": "Favorit", "navidrome-random": "Acak", "navidrome-favorites": "Berbintang"}
+    "special": {"liked": "Lagu Disukai", "cloud": "Cloud Drive", "personal-fm": "FM Pribadi", "daily": "Harian", "all-songs": "Semua Lagu", "local-favorites": "Favorit", "navidrome-random": "Acak", "navidrome-favorites": "Berbintang", "fnos-favorites": "Berbintang", "fnos-all-tracks": "Semua Lagu"}
   },
   "libraryTui": {
     "back": "Kembali",
@@ -2467,6 +2467,7 @@ export default {
     "gridViewMinCardOpacityHint": "Seberapa pudar kartu yang jauh dari pusat boleh menjadi",
     "gridViewMinCardOpacityDesc": "Seberapa pudar kartu yang jauh dari pusat boleh menjadi. Lebih tinggi membuat tepi grid tetap terlihat, lebih rendah memusatkan perhatian ke tengah.",
     "gridViewCardFalloffReset": "Pulihkan peredupan bawaan",
+    "gridViewCardScopeNote": "“Sampul penuh” dan “Kartu persegi” hanya membentuk dinding kartu setelah membuka playlist, album, atau artis di UI Grid (klasik); “Ukuran kartu minimum” dan “Opasitas kartu minimum” juga berlaku pada dinding kartu beranda.",
     "disableVisualizerGeometricBackground": "Sembunyikan latar belakang geometris umum",
     "disableVisualizerGeometricBackgroundDesc": "Sembunyikan bentuk latar belakang geometris bersama di halaman pemutar.",
     "desktopTrayBehavior": "Perilaku jendela desktop",

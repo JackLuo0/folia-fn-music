@@ -22,6 +22,8 @@ export interface DesktopGrid3DAction {
     label: React.ReactNode;
     icon?: React.ReactNode;
     onClick: () => void;
+    /** 已经是当前项时再点一次（「全部歌曲」这一行再点就炸开平铺）。 */
+    onReclick?: () => void;
     active?: boolean;
     disabled?: boolean;
     title?: string;

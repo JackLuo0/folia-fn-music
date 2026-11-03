@@ -16,6 +16,7 @@ export const homeCardKind = (type: string | undefined): BravaisItemKind => {
         case 'album': return 'album';
         case 'artist': return 'artist';
         case 'folder': return 'folder';
+        case 'song': return 'track';
         case 'radio':
         case 'daily_recommendations': return 'feed';
         default: return 'playlist';
@@ -42,13 +43,15 @@ export const projectHomeCardItem = (
     const kind = homeCardKind(card.type);
     const collectionCount = resolveCollectionTrackCount(resolveBravaisTileForm({ kind, direct }), card.trackCount);
     const count = collectionCount === undefined && typeof card.trackCount === 'number' && card.trackCount > 0 ? labels.trackCount(card.trackCount) : '';
+    // 徽标种类默认按 kind；卡片自带 badgeLabel（风格这类有自己的种类名）时优先。
+    const badgeLabel = card.badgeLabel ?? labels.kindLabel(kind);
     const item: BravaisItem = {
         key,
         kind,
         title: card.name,
         subtitle: [count, card.description].filter(Boolean).join(' · '),
         coverUrl: card.coverUrl,
-        badge: formatCollectionBadge(labels.kindLabel(kind), collectionCount),
+        badge: formatCollectionBadge(badgeLabel, collectionCount),
     };
     if (collectionCount !== undefined) item.trackCountLabel = labels.trackCount(collectionCount);
     return item;

@@ -24,6 +24,16 @@ vi.mock('@/services/navidromeService', async importOriginal => ({
     navidromeApi: { getStreamUrl: (_config: unknown, id: string) => `https://navi.test/rest/stream?id=${id}` },
 }));
 
+const fnos$ = vi.hoisted(() => ({ config: { serverUrl: 'http://nas.test:1108', username: 'jack' } as unknown }));
+
+vi.mock('@/services/fnosMusicService', async importOriginal => ({
+    ...await importOriginal<typeof import('@/services/fnosMusicService')>(),
+    fnosMediaConfig: () => fnos$.config,
+    getFnosStreamUrl: (config: { serverUrl?: string }, guid: string) => (
+        `${String(config?.serverUrl ?? '').replace(/\/+$/, '')}/music/api/v1/track/stream?guid=${encodeURIComponent(guid)}`
+    ),
+}));
+
 vi.mock('@/services/automix/profileService', async importOriginal => ({
     ...(await importOriginal<typeof import('@/services/automix/profileService')>()),
     ensureTrackProfile,
@@ -62,6 +72,17 @@ const navidrome = (id: string, name: string): SongResult => ({
     isNavidrome: true,
     navidromeData: { id, streamUrl: `https://old-server.test/rest/stream?id=${id}` },
     sourceRef: { kind: 'navidrome', mediaId: id },
+} as unknown as SongResult);
+
+/** 飞牛（fnOS）曲目：复用 Navidrome 载体，id 带 `fnos-` 前缀，流地址指向 NAS。 */
+const fnos = (guid: string, name: string): SongResult => ({
+    ...base(`fnos-${guid}`, name),
+    isNavidrome: true,
+    navidromeData: {
+        id: `fnos-${guid}`,
+        streamUrl: `http://nas.test:1108/music/api/v1/track/stream?guid=${guid}`,
+    },
+    sourceRef: { kind: 'navidrome', mediaId: `fnos-${guid}` },
 } as unknown as SongResult);
 
 describe('prefetchNearbySongs on a library queue', () => {
@@ -121,6 +142,39 @@ describe('prefetchNearbySongs on a library queue', () => {
             expect(await run(queue[0], queue)).toEqual([['Alpha', null], ['Bravo', null]]);
         } finally {
             navidrome$.config = { serverUrl: 'https://navi.test' };
+        }
+    });
+
+    // 飞牛曲目复用 Navidrome 载体，id 却是 `fnos-<guid>`：拿 Navidrome 的配置去拼地址，拼出的是一台
+    // Navidrome 服务器上不存在的曲目，分析器读到的是 404，自动混音与节拍网格对整座 NAS 曲库失效。
+    it('analyses 飞牛 songs from the NAS gateway, never from the Navidrome server', async () => {
+        const queue = [fnos('g1', 'Alpha'), fnos('g2', 'Bravo')];
+
+        expect(await run(queue[0], queue)).toEqual([
+            ['Alpha', 'http://nas.test:1108/music/api/v1/track/stream?guid=g1'],
+            ['Bravo', 'http://nas.test:1108/music/api/v1/track/stream?guid=g2'],
+        ]);
+    });
+
+    // 只连了 NAS、没配 Navidrome 是这台机器最常见的状态：飞牛的分析不能因此丢掉。
+    it('analyses 飞牛 songs while Navidrome is not configured', async () => {
+        navidrome$.config = null;
+        const queue = [fnos('g1', 'Alpha'), fnos('g2', 'Bravo')];
+
+        expect(await run(queue[0], queue)).toEqual([
+            ['Alpha', 'http://nas.test:1108/music/api/v1/track/stream?guid=g1'],
+            ['Bravo', 'http://nas.test:1108/music/api/v1/track/stream?guid=g2'],
+        ]);
+    });
+
+    it('leaves a 飞牛 song without a URL when the NAS is no longer configured', async () => {
+        fnos$.config = null;
+        const queue = [fnos('g1', 'Alpha'), fnos('g2', 'Bravo')];
+
+        try {
+            expect(await run(queue[0], queue)).toEqual([['Alpha', null], ['Bravo', null]]);
+        } finally {
+            fnos$.config = { serverUrl: 'http://nas.test:1108', username: 'jack' };
         }
     });
 

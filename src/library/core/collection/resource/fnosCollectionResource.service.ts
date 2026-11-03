@@ -2,9 +2,11 @@ import type { SongResult } from '../../../../types';
 import type { FnosGridViewCollectionDescriptor } from '../collection.contract';
 import type { CollectionResource } from '../../shared/resource.contract';
 import { getPlaybackSongKey } from '../../../../utils/appPlaybackGuards';
+import { fnosTrackGuidOf } from '../../../../utils/appFnosLyrics';
 import { collectionRevision } from '../collectionIdentity';
 import { createCollectionResourceState } from './collectionResourceState.service';
 import { resolveFnosGridViewTracks } from './fnosCollectionTracks.service';
+import { useFnosMatchedCovers } from '../../../../services/fnosMatchedCovers';
 
 // src/library/core/collection/resource/fnosCollectionResource.service.ts
 // 飞牛集合资源：一次取完，不分页、不缓存（随机/收藏每次打开都应该重读）。照 navidromeCollectionResource 的形状。
@@ -20,6 +22,29 @@ export const createFnosCollectionResource = (
     const state = createCollectionResourceState(key, 'fnos');
     let generation = 0;
     let disposed = false;
+
+    // 播放时在线匹配到的真封面到了：原地替掉曲目数据里的生成海报，网格不用重读 NAS。
+    // （新读的列表在 resolveFnosGridViewTracks → buildFnosQueue 里也会查同一份记录。）
+    const applyMatchedCovers = () => {
+        const { byGuid } = useFnosMatchedCovers.getState();
+        const guids = Object.keys(byGuid);
+        if (guids.length === 0 || disposed) return;
+        let changed = false;
+        const tracks = state.get().tracks.map(track => {
+            const guid = fnosTrackGuidOf(track as unknown as Parameters<typeof fnosTrackGuidOf>[0]);
+            const coverUrl = guid ? byGuid[guid] : undefined;
+            if (!coverUrl || (track as { album?: { coverUrl?: string } }).album?.coverUrl === coverUrl) return track;
+            changed = true;
+            const carrier = track as SongResult & { navidromeData?: { coverArtUrl?: string } };
+            return {
+                ...track,
+                album: track.album ? { ...track.album, coverUrl } : track.album,
+                ...(carrier.navidromeData ? { navidromeData: { ...carrier.navidromeData, coverArtUrl: coverUrl } } : {}),
+            } as SongResult;
+        });
+        if (changed) state.set({ tracks }, 'urgent');
+    };
+    useFnosMatchedCovers.subscribe(applyMatchedCovers);
 
     // 从头取一遍；更晚的一次加载或销毁会让这一次的结果作废。
     const load = async (descriptor: FnosGridViewCollectionDescriptor) => {

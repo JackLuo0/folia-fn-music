@@ -18,7 +18,7 @@ import type {
 import type { LibraryDeclaredActions, LibraryHomeActionId } from '../../core/suite/suite.contract';
 import { resolveLocalHomeActions, type LocalHomeRow } from '../../core/home/localHomeModel';
 import { isNavidromeHomeSection, resolveNavidromeCollectionType } from '../../core/home/navidrome/navidromeHomeModel';
-import { isFnosHomeSection, resolveFnosCollectionType } from '../../core/home/fnos/fnosHomeModel';
+import { buildFnosAllTracksCard, isFnosHomeSection, resolveFnosCollectionType } from '../../core/home/fnos/fnosHomeModel';
 import { useLibraryHomeFnos } from '../../core/home/fnos/useLibraryHomeFnos';
 import type { LibraryHomeOnlineList } from '../../core/home/online/useLibraryHomeOnline';
 import { useLibraryHomeLocal, useLocalDirectoryTrees, useLocalHomeBatchConfig } from '../../core/home/useLibraryHomeLocal';
@@ -376,6 +376,11 @@ export const LibraryTuiFnosList: React.FC<LibraryTuiListCommonProps & {
     const { config, section, setSection, isLoading } = fnos;
     const canRefresh = common.declaredActions.actions.includes('home-refresh-fnos');
     const actions = canRefresh ? fnos.actions : [];
+    // 「全部歌曲」直达：不占 section 页签，动作区一击打开整个曲库的平铺。
+    const openAllTracks = () => {
+        const card = buildFnosAllTracksCard(overview.getSnapshot().data, { t });
+        homeActions.openFnosCard(card, 'all-tracks', onOpenGridView);
+    };
 
     useLibraryHomeListRegistration({
         enabled: Boolean(config),
@@ -418,13 +423,22 @@ export const LibraryTuiFnosList: React.FC<LibraryTuiListCommonProps & {
     return (
         <>
             <ActionBar
-                actions={actions.map(action => ({
-                    id: action.id,
-                    label: t(action.labelKey) || action.fallbackLabel || '',
-                    disabled: action.disabled,
-                    pending: action.pending,
-                }))}
-                onRun={() => void fnos.refresh()}
+                actions={[
+                    { id: 'fnos-all-tracks', label: t('fnos.allTracks') || '全部歌曲', disabled: false, pending: false },
+                    ...actions.map(action => ({
+                        id: action.id,
+                        label: t(action.labelKey) || action.fallbackLabel || '',
+                        disabled: action.disabled,
+                        pending: action.pending,
+                    })),
+                ]}
+                onRun={id => {
+                    if (id === 'fnos-all-tracks') {
+                        openAllTracks();
+                        return;
+                    }
+                    void fnos.refresh();
+                }}
             />
             <LibraryTuiDirectory
                 {...common}

@@ -166,7 +166,7 @@ export default {
       "localTitle": "Chưa nhập nhạc cục bộ",
       "localBody": "Chọn “{{action}}” dưới mục “⋯” trên thanh thông tin; thư mục, album và nghệ sĩ của bạn sẽ lấp đầy bức tường này."
     },
-    "special": {"liked": "Bài hát yêu thích", "cloud": "Ổ đám mây", "personal-fm": "FM cá nhân", "daily": "Gợi ý hàng ngày", "all-songs": "Tất cả bài hát", "local-favorites": "Yêu thích", "navidrome-random": "Ngẫu nhiên", "navidrome-favorites": "Đã gắn sao"}
+    "special": {"liked": "Bài hát yêu thích", "cloud": "Ổ đám mây", "personal-fm": "FM cá nhân", "daily": "Gợi ý hàng ngày", "all-songs": "Tất cả bài hát", "local-favorites": "Yêu thích", "navidrome-random": "Ngẫu nhiên", "navidrome-favorites": "Đã gắn sao", "fnos-favorites": "Đã gắn sao", "fnos-all-tracks": "Tất cả bài hát"}
   },
   "libraryTui": {
     "back": "Quay lại",
@@ -2467,6 +2467,7 @@ export default {
     "gridViewMinCardOpacityHint": "Mức độ mờ tối đa của các thẻ nằm xa tâm",
     "gridViewMinCardOpacityDesc": "Mức độ mờ dần tối đa của các thẻ xa tâm. Giá trị cao giữ các thẻ viền rõ hơn, giá trị thấp giúp tập trung vào trung tâm.",
     "gridViewCardFalloffReset": "Khôi phục mức suy giảm mặc định",
+    "gridViewCardScopeNote": "“Bìa tràn viền” và “Thẻ vuông” chỉ tác động đến bức tường thẻ sau khi mở playlist, album hoặc nghệ sĩ trong giao diện Grid (cổ điển); “Kích thước thẻ tối thiểu” và “Độ mờ thẻ tối thiểu” cũng áp dụng cho bức tường thẻ trang chủ.",
     "disableVisualizerGeometricBackground": "Ẩn nền hình học chung",
     "disableVisualizerGeometricBackgroundDesc": "Ẩn các khối hình học nền dùng chung trên trang trình phát.",
     "desktopTrayBehavior": "Hành vi cửa sổ Desktop",
@@ -4448,6 +4449,7 @@ export default {
     "genres": "Thể loại",
     "noGenresFound": "Không tìm thấy thể loại",
     "allTracks": "Tất cả bài hát",
+    "allTracksHint": "Mở toàn bộ thư viện dưới dạng lưới phẳng",
     "allTracksDesc": "Toàn bộ thư viện, không lọc theo thể loại",
   },
   "hifi": {

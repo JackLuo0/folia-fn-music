@@ -5,7 +5,7 @@ import type { ProviderCollection } from '@/types/onlineMusic';
 import { buildOnlinePlaylistCards, buildOnlineRadioCards } from '@/library/core/home/homeCards';
 import { buildLocalHomeCards, buildLocalHomeGroups } from '@/library/core/home/localHomeModel';
 import { buildNavidromeSectionCards, EMPTY_NAVIDROME_HOME_DATA } from '@/library/core/home/navidrome/navidromeHomeModel';
-import { buildFnosSectionCards, EMPTY_FNOS_HOME_DATA, FNOS_ALL_TRACKS_GENRE_ID, FNOS_FAVORITES_PLAYLIST_ID } from '@/library/core/home/fnos/fnosHomeModel';
+import { buildFnosAllTracksCard, buildFnosSectionCards, EMPTY_FNOS_HOME_DATA, FNOS_ALL_TRACKS_GENRE_ID, FNOS_FAVORITES_PLAYLIST_ID } from '@/library/core/home/fnos/fnosHomeModel';
 import { resolveLibraryHomeSpecial } from '@/library/core/home/homeSpecialCards';
 
 // test/unit/library/core/homeSpecialCards.test.ts
@@ -67,17 +67,23 @@ describe('home special cards', () => {
         expect(resolveLibraryHomeSpecial(cards[0], 'online')).toBeNull();
     });
 
-    it('fnos: no shortcut kinds yet, and its virtual cards are not another source\'s specials', () => {
+    it('fnos: the virtual favourites playlist and the all-tracks collection; neither is another source\'s special', () => {
         const coverUrl = () => 'cover';
         const playlists = buildFnosSectionCards('playlists', EMPTY_FNOS_HOME_DATA, { t, coverUrl });
-        const genres = buildFnosSectionCards('genres', EMPTY_FNOS_HOME_DATA, { t, coverUrl });
-        // 虚拟「收藏」与风格页的「全部歌曲」都还是普通磁贴（直达入口的种类留给以后）。
+        // 「全部歌曲」的 section 现在是一首一张卡（空库时没有卡）；集合卡只在「再点一次 → 平铺」时用。
+        const all = buildFnosSectionCards('all', EMPTY_FNOS_HOME_DATA, { t, coverUrl });
+        const allTracksCard = buildFnosAllTracksCard(EMPTY_FNOS_HOME_DATA, { t });
         expect(playlists.map(card => card.id)).toEqual([FNOS_FAVORITES_PLAYLIST_ID]);
-        expect(genres.map(card => card.id)).toEqual([FNOS_ALL_TRACKS_GENRE_ID]);
-        expect(playlists.map(card => resolveLibraryHomeSpecial(card, 'fnos'))).toEqual([null]);
-        expect(genres.map(card => resolveLibraryHomeSpecial(card, 'fnos'))).toEqual([null]);
-        // 同一张 isVirtual 的歌单卡：按本地解释是「我喜欢」，按飞牛解释什么都不是（来源各自解释身份字段）。
+        expect(all).toEqual([]);
+        expect(allTracksCard.id).toBe(FNOS_ALL_TRACKS_GENRE_ID);
+        expect(playlists.map(card => resolveLibraryHomeSpecial(card, 'fnos'))).toEqual(['fnos-favorites']);
+        expect(resolveLibraryHomeSpecial(allTracksCard, 'fnos')).toBe('fnos-all-tracks');
+        // 同一张 isVirtual 的歌单卡：按本地解释是「我喜欢」，按飞牛解释是 NAS 上的收藏，按 Navidrome 什么都不是。
         expect(resolveLibraryHomeSpecial(playlists[0], 'local')).toBe('local-favorites');
+        expect(resolveLibraryHomeSpecial(playlists[0], 'fnos')).toBe('fnos-favorites');
         expect(resolveLibraryHomeSpecial(playlists[0], 'navidrome')).toBeNull();
+        // 反过来：Navidrome 的两张特殊卡在飞牛来源里不是特殊集合（id 空间不相通）。
+        const navidromeCards = buildNavidromeSectionCards('playlists', EMPTY_NAVIDROME_HOME_DATA, { t, coverArtUrl: id => id });
+        expect(navidromeCards.map(card => resolveLibraryHomeSpecial(card, 'fnos'))).toEqual([null, null]);
     });
 });

@@ -50,6 +50,7 @@ const createResources = () => {
             getFavorites: vi.fn(async () => ({ list: [] })),
             getArtistTracks: vi.fn(async () => ({ list: [] })),
             getGenres: vi.fn(async () => ({ list: [] })),
+            getTracks: vi.fn(async () => ({ list: [] })),
             getTrackTotal: vi.fn(async () => 0),
         }),
         localDirectoryTrees: createLocalDirectoryTrees({ loadTrees }),

@@ -40,6 +40,9 @@ const accounts = vi.hoisted(() => ({ accounts: {} as Record<string, { user: { id
 vi.mock('@/stores/useOnlineProviderAccountStore', () => ({ useOnlineProviderAccountStore: { getState: () => accounts } }));
 const navidrome = vi.hoisted(() => ({ config: null as null | { serverUrl: string; username: string; passwordHash: string } }));
 vi.mock('@/services/navidromeService', () => ({ getNavidromeConfig: () => navidrome.config }));
+// 飞牛（fnOS）的曲目复用 Navidrome 载体，账户却在那台 NAS 上：只读它自己的配置。
+const fnos = vi.hoisted(() => ({ config: null as null | { serverUrl: string; username: string; token: string } }));
+vi.mock('@/services/fnosMusicService', () => ({ fnosMediaConfig: () => fnos.config }));
 // Only the playback route is read: on the HiFi route the song's position is the HiFi media shim's.
 const playback = vi.hoisted(() => ({ state: { playbackRoute: 'web' as 'web' | 'hifi' } }));
 vi.mock('@/stores/usePlaybackStore', () => ({
@@ -315,6 +318,29 @@ describe('recent plays recorder', () => {
         render(null, song('a'));
         expect(recent.noteSongPlayed).not.toHaveBeenCalled();
         expect(recent.noteSongListened).not.toHaveBeenCalled();
+    });
+
+    // 飞牛（fnOS）曲目同样是 `sourceRef.kind === 'navidrome'`，但它的用户在 NAS 上。按 Navidrome 的配置算，
+    // 一座只连着飞牛、没配 Navidrome 的机器会把整座 NAS 曲库的历史记进空账户（''），配了 Navidrome 的机器
+    // 则把两套曲库混进同一个键，换账户时两边一起丢。
+    it('records a 飞牛 song under the user at its NAS, not under the Navidrome server', () => {
+        navidrome.config = { serverUrl: 'https://music.example/', username: 'me', passwordHash: '' };
+        fnos.config = { serverUrl: 'http://nas.example:1108', username: 'nas-user', token: '' };
+        const { audio, play } = player();
+        const nasSong = {
+            id: 'fnos-g1', name: 'A NAS song', durationMs: 20 * 1000,
+            sourceRef: { kind: 'navidrome', mediaId: 'fnos-g1' },
+        } as unknown as SongResult;
+        render(audio, nasSong);
+        play(60);
+        expect(recent.noteSongPlayed).toHaveBeenLastCalledWith(expect.objectContaining({ id: 'fnos-g1' }), 'nas-user@http://nas.example:1108');
+
+        // 只连了 NAS：仍然有账户，不是空账户。
+        navidrome.config = null;
+        render(audio, nasSong);
+        play(60);
+        expect(recent.noteSongPlayed).toHaveBeenLastCalledWith(expect.objectContaining({ id: 'fnos-g1' }), 'nas-user@http://nas.example:1108');
+        fnos.config = null;
     });
 
     describe('with its reports let through to the record', () => {

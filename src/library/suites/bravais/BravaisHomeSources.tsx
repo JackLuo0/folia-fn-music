@@ -13,15 +13,17 @@ import type {
     LibraryLocalDirectoryTreesResource,
     LibraryNavidromeHomeResource,
     LibraryFnosHomeResource,
+    LibraryFnosHomeData,
 } from '../../core/home/homeModel.contract';
 import type { LibraryDeclaredActions, LibraryHomeActionId } from '../../core/suite/suite.contract';
 import type { LibraryAccountController } from '../../core/account/account.contract';
 import { isPersonalFmCard } from '../../core/home/homeCards';
 import { resolveLocalHomeActions, type LocalHomeRow } from '../../core/home/localHomeModel';
 import { isNavidromeHomeSection, resolveNavidromeCollectionType } from '../../core/home/navidrome/navidromeHomeModel';
-import { isFnosHomeSection, resolveFnosCollectionType } from '../../core/home/fnos/fnosHomeModel';
+import { isFnosHomeSection, isFnosTrackCard, fnosTrackOfCard, resolveFnosCollectionType } from '../../core/home/fnos/fnosHomeModel';
 import { useLibraryHomeFnos } from '../../core/home/fnos/useLibraryHomeFnos';
 import { fetchFnosRoamTracks } from '../../../services/fnosRoamService';
+import { buildFnosQueue } from '../../../services/playbackAdapters';
 import type { LibraryHomeOnlineList } from '../../core/home/online/useLibraryHomeOnline';
 import { useLibraryHomeLocal, useLocalDirectoryTrees, useLocalHomeBatchConfig } from '../../core/home/useLibraryHomeLocal';
 import { useLibraryHomeNavidrome } from '../../core/home/navidrome/useLibraryHomeNavidrome';
@@ -355,11 +357,26 @@ export const BravaisHomeFnos: React.FC<BravaisHomeSourceCommonProps & {
 }> = ({ meta, overview, onPlaySong, homeActions, onOpenGridView, ...common }) => {
     const { t } = useTranslation();
     const fnos = useLibraryHomeFnos(overview);
-    const { config, section, setSection, isLoading } = fnos;
+    const { config, section, isLoading } = fnos;
     const [roaming, setRoaming] = useState(false);
     const roamingRef = useRef(false);
     const canRefresh = common.declaredActions.actions.includes('home-refresh-fnos');
     const actions = canRefresh ? fnos.actions : [];
+
+    const latest = useRef({ fnos, section, homeActions, onOpenGridView, onPlaySong });
+    latest.current = { fnos, section, homeActions, onOpenGridView, onPlaySong };
+
+    // section 的选择：五个 section 照常切（整面翻牌）。「全部歌曲」不占 section，
+    // 它是工具格里的直达按钮（见 sourceTools），一击打开整个曲库的平铺。
+    const openAllTracks = useCallback(() => {
+        const { fnos: current, homeActions: actionsController, onOpenGridView: open } = latest.current;
+        const card = current.allTracksCard;
+        if (card) actionsController.openFnosCard(card, 'all-tracks', open);
+    }, []);
+    const selectFnosSection = useCallback((key: string) => {
+        if (!isFnosHomeSection(key)) return;
+        latest.current.fnos.setSection(key);
+    }, []);
 
     useLibraryHomeListRegistration({
         enabled: Boolean(config),
@@ -375,7 +392,7 @@ export const BravaisHomeFnos: React.FC<BravaisHomeSourceCommonProps & {
         }),
         setSection: id => {
             if (!isFnosHomeSection(id)) return false;
-            setSection(id);
+            selectFnosSection(id);
             return true;
         },
         runAction: id => {
@@ -386,13 +403,8 @@ export const BravaisHomeFnos: React.FC<BravaisHomeSourceCommonProps & {
         },
     });
 
-    const latest = useRef({ fnos, section, homeActions, onOpenGridView, onPlaySong });
-    latest.current = { fnos, section, homeActions, onOpenGridView, onPlaySong };
-
     const sections = useMemo(() => fnos.sections.map(entry => ({ key: entry.key, label: entry.label, active: entry.active })), [fnos.sections]);
-    const onSelectSection = useMemo(() => (key: string) => {
-        if (isFnosHomeSection(key)) latest.current.fnos.setSection(key);
-    }, []);
+    const onSelectSection = selectFnosSection;
 
     // 漫游：与 grid 的飞牛视图同一条路（NAS 的 roam 接口取 20 首，当作私人 FM 起播）。
     const startRoam = useCallback(() => {
@@ -427,18 +439,56 @@ export const BravaisHomeFnos: React.FC<BravaisHomeSourceCommonProps & {
             tools.push({
                 id: 'roam-fnos',
                 label: roamLabel,
+                // 工具格里占一整行，图标旁带「漫游」两个字（与舞台入口同一种排法）。
+                shortLabel: roamLabel,
                 busy: roaming,
                 disabled: roaming || isLoading,
                 run: startRoam,
             });
         }
+        if (hasConfig) {
+            // 「全部歌曲」直达：不占 section 页签，一击打开整个曲库的平铺网格。
+            tools.push({
+                id: 'all-tracks-fnos',
+                label: t('fnos.allTracks') || '全部歌曲',
+                run: openAllTracks,
+            });
+        }
         return tools;
-    }, [hasConfig, hasRoam, isLoading, refreshLabel, roamLabel, roaming, startRoam]);
+    }, [hasConfig, hasRoam, isLoading, refreshLabel, roamLabel, roaming, startRoam, openAllTracks, t]);
 
+    // 单曲卡（「全部歌曲」那一行）：点了直接起播，队列是整排的歌；没有播放端口时退回打开整个曲库的集合。
+    const allTracksQueueRef = useRef<{ tracks: LibraryFnosHomeData['tracks']; queue: SongResult[] } | null>(null);
     const onOpen = useMemo(() => (card: Parameters<LibraryHomeActionsController['openFnosCard']>[0]) => {
-        const { fnos: current, homeActions: actionsController, onOpenGridView: open } = latest.current;
+        const { fnos: current, homeActions: actionsController, onOpenGridView: open, onPlaySong: play } = latest.current;
+        if (isFnosTrackCard(card)) {
+            const track = fnosTrackOfCard(card);
+            if (track) {
+                if (!play) {
+                    if (current.allTracksCard) actionsController.openFnosCard(current.allTracksCard, 'all-tracks', open);
+                    return;
+                }
+                const cached = allTracksQueueRef.current;
+                const entry = cached && cached.tracks === current.allTracks
+                    ? cached
+                    : { tracks: current.allTracks, queue: buildFnosQueue(current.allTracks) };
+                allTracksQueueRef.current = entry;
+                if (entry.queue.length > 0) {
+                    const start = entry.queue.findIndex(song => song.id === `fnos-${track.guid}`);
+                    play(entry.queue[start >= 0 ? start : 0], entry.queue);
+                    return;
+                }
+            }
+        }
         actionsController.openFnosCard(card, resolveFnosCollectionType(current.section, card.id), open);
     }, []);
+
+    // 直达入口（NAS 上的「收藏」）不限当前 section：在歌单那一行。和本地那两行同一个做法。
+    // 「全部歌曲」已经单独是一个 section，不再在这里重复。
+    const shortcutCards = useMemo(
+        () => fnos.cardsBySection.playlists ?? [],
+        [fnos.cardsBySection],
+    );
 
     return (
         <BravaisHomeDirectory
@@ -455,6 +505,7 @@ export const BravaisHomeFnos: React.FC<BravaisHomeSourceCommonProps & {
             sourceTools={sourceTools}
             panelTitle={fnos.title}
             onOpen={onOpen}
+            shortcutCards={config ? shortcutCards : NO_CARDS}
         />
     );
 };

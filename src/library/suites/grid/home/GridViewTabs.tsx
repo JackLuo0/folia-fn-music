@@ -21,6 +21,8 @@ export type GridViewTab = {
     active?: boolean;
     disabled?: boolean;
     onClick: () => void;
+    /** 已经是当前项时再点一次（「全部歌曲」在这一行时再点就炸开平铺）。不传则按原样忽略。 */
+    onReclick?: () => void;
 };
 
 type GridViewTabsProps = {
@@ -78,6 +80,7 @@ export const GridViewTabs: React.FC<GridViewTabsProps> = ({ tabs, isDaylight, on
                                 disabled={tab.disabled}
                                 onClick={() => {
                                     if (!tab.active) tab.onClick();
+                                    else tab.onReclick?.();
                                 }}
                                 className={`relative flex h-6 items-center gap-1.5 rounded-full text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-35 ${
                                     showLabel ? 'px-3' : 'w-7 justify-center'

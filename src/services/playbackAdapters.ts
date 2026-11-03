@@ -4,6 +4,8 @@ import type { FnosTrack } from '../types/fnos';
 import { fnosMediaConfig, getFnosCoverUrl, getFnosStreamUrl } from './fnosMusicService';
 import type { LocalLibraryAssignment, LocalLibraryEntity } from '../types/localLibrary';
 import { buildLocalLibraryIndex, followEntityRedirect, type LocalLibraryIndex } from '../utils/localLibraryIndex';
+import { createAlbumPoster } from '../utils/coverPlaceholders';
+import { getFnosMatchedCover } from './fnosMatchedCovers';
 import { getLocalCoverAssetUrl } from './localCoverAssetUrl';
 import { buildLocalSourceRevision, buildNavidromeSourceRevision } from './playbackRecovery/sourceRevision';
 
@@ -290,9 +292,13 @@ export function buildFnosQueue(tracks: readonly FnosTrack[]): NavidromeSong[] {
         coverId && config ? getFnosCoverUrl(config, coverId) : undefined
     );
     return tracks.map(track => {
-        const cover = coverUrlOf(track.coverId);
-        const songId = `fnos-${track.guid}`;
         const artists = (track.artists || []).map((artist, index) => ({ id: artist.guid || String(index), name: artist.name || '' }));
+        // 曲目封面 → 专辑封面 → 播放时在线匹配到的真封面 → 按专辑名画的海报。平铺网格从 album.coverUrl
+        // 取图、播放器从 navidromeData 取图，两处都拿到同一张，所以没封面的专辑在网格里也不会是空卡。
+        const cover = coverUrlOf(track.coverId || track.album?.coverId)
+            || getFnosMatchedCover(track.guid)
+            || createAlbumPoster(track.album?.name || track.title || 'Unknown Album', artists.map(artist => artist.name).filter(Boolean).join(' / '));
+        const songId = `fnos-${track.guid}`;
         return {
             id: songId,
             name: track.title || 'Unknown Title',

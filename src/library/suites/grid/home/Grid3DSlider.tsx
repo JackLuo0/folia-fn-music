@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { formatGridMapFolderTitle } from '../../../../utils/gridMapFolderPath';
 import { getSizedCoverUrl } from '../../../../utils/coverUrl';
 import { useHomeLayoutSettingsStore } from '../../../../stores/useHomeLayoutSettingsStore';
+import { useGridViewSettingsStore } from '../../../../stores/useGridViewSettingsStore';
 import { useReducedMotionFor } from '../../../../hooks/useReducedMotionFor';
 import { hasBlockingWindow } from '../../../../utils/keyboardTargets';
 import { CARD_TITLE_ATTR, MORPH_FRAME_ATTR } from '../transitions/gridMorphContract';
@@ -227,6 +228,10 @@ export const Grid3DSlider: React.FC<Grid3DSliderProps> = ({
 }) => {
     const { t } = useTranslation();
     const grid3dCardStyle = useHomeLayoutSettingsStore(state => state.grid3dCardStyle);
+    // 首页卡片墙的远近衰减与集合网格用同一组设置（设置 · 主页与歌单 · 网格卡片）：以前这里写死
+    // 缩到 0.5、淡到 0.15，设置页的两个滑块怎么拖都不影响这面墙。
+    const falloffMinScale = useGridViewSettingsStore(state => state.gridViewMinCardScale);
+    const falloffMinOpacity = useGridViewSettingsStore(state => state.gridViewMinCardOpacity);
     const reduceMicroMotion = useReducedMotionFor('uiMicroMotion');
 
     const scrollContainerRef = useRef<HTMLDivElement>(null);
@@ -339,7 +344,8 @@ export const Grid3DSlider: React.FC<Grid3DSliderProps> = ({
         const maxDist = 600;
         const isImage = grid3dCardStyle === 'image';
         const peakScale = isImage ? 1.25 : 1.2;
-        const minScale = 0.5;
+        const minScale = falloffMinScale;
+        const minOpacity = falloffMinOpacity;
         const cards = container.querySelectorAll<HTMLElement>('[data-grid3d-index]');
         const viewportWidth = container.clientWidth;
         const containerCenter = container.scrollLeft + viewportWidth / 2;
@@ -355,7 +361,7 @@ export const Grid3DSlider: React.FC<Grid3DSliderProps> = ({
             const tValue = Math.min(pixelDist / maxDist, 1);
 
             const scale = peakScale - (peakScale - minScale) * tValue;
-            const opacity = Math.max(0.15, 1.0 - 0.85 * tValue);
+            const opacity = 1.0 - (1.0 - minOpacity) * tValue;
             const y = -6 * (1 - tValue);
             const z = Math.max(1, Math.round(10 - 9 * tValue));
 
@@ -365,7 +371,7 @@ export const Grid3DSlider: React.FC<Grid3DSliderProps> = ({
         }
 
         return closestIndex;
-    }, [cardPitch, coverSize, edgePadding, grid3dCardStyle, items.length]);
+    }, [cardPitch, coverSize, edgePadding, falloffMinOpacity, falloffMinScale, grid3dCardStyle, items.length]);
 
     const reportFocusedIndex = useCallback((index: number) => {
         const nextIndex = clampFocusedIndex(index, items.length);

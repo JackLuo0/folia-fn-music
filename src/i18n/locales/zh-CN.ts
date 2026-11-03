@@ -166,7 +166,7 @@ export default {
       "localTitle": "还没有导入本地音乐",
       "localBody": "在信息条的「⋯」里选「{{action}}」，文件夹、专辑和歌手会铺满这面墙。"
     },
-    "special": {"liked": "我喜欢的音乐", "cloud": "云盘", "personal-fm": "私人FM", "daily": "每日推荐", "all-songs": "全部歌曲", "local-favorites": "我喜欢", "navidrome-random": "随机音乐", "navidrome-favorites": "收藏"}
+    "special": {"liked": "我喜欢的音乐", "cloud": "云盘", "personal-fm": "私人FM", "daily": "每日推荐", "all-songs": "全部歌曲", "local-favorites": "我喜欢", "navidrome-random": "随机音乐", "navidrome-favorites": "收藏", "fnos-favorites": "收藏", "fnos-all-tracks": "全部歌曲"}
   },
   "libraryTui": {
     "back": "返回",
@@ -2467,6 +2467,7 @@ export default {
     "gridViewMinCardOpacityHint": "远离中心的卡片最多淡到多少",
     "gridViewMinCardOpacityDesc": "远离中心的卡片最多淡到多少。调高外围更清楚，调低视线更集中在中心。",
     "gridViewCardFalloffReset": "恢复默认衰减",
+    "gridViewCardScopeNote": "这一组里「全画幅封面」和「正方形卡片」只作用于网格（经典）界面里打开歌单、专辑或歌手后的卡片墙；「卡片最小尺寸」与「卡片最小透明度」同时作用于首页的卡片墙。",
     "disableVisualizerGeometricBackground": "隐藏通用几何背景",
     "disableVisualizerGeometricBackgroundDesc": "隐藏播放页的通用几何背景图形。",
     "desktopTrayBehavior": "桌面窗口行为",
@@ -4448,6 +4449,7 @@ export default {
     "genres": "风格",
     "noGenresFound": "未找到风格",
     "allTracks": "全部歌曲",
+    "allTracksHint": "打开整个曲库的平铺网格",
     "allTracksDesc": "不按风格筛选，整个曲库",
   },
   "hifi": {

@@ -12,6 +12,7 @@ import {
     Library,
     Maximize2,
     MicVocal,
+    Music4,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { BravaisLayer, BravaisSeamTab } from './bravaisLayer';
@@ -86,6 +87,7 @@ export const BravaisSeamAccountSlot: React.FC<{ account: BravaisHomeAccount; com
 
 /** 二级切换的图标（本地四行与 Navidrome 的 section 按 key 取；未知的 key 用 LayoutGrid）。 */
 const SECTION_ICONS: Record<string, React.ComponentType<{ 'aria-hidden'?: boolean }>> = {
+    all: Music4,
     folders: Folder,
     albums: DiscAlbum,
     artists: MicVocal,

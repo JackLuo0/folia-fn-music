@@ -13,6 +13,7 @@ export const fnosHomeLibraryDeps: FnosHomeLibraryDeps = {
     getPlayHistory: size => fnosApi.getPlayHistory(1, size),
     getFavorites: size => fnosApi.getFavorites(1, size),
     getArtistTracks: artistGUID => fnosApi.getArtistTracks(artistGUID),
-    getGenres: () => fnosApi.getGenres(),
+    getGenres: (size, offset) => fnosApi.getGenres(1 + Math.floor(offset / Math.max(size, 1)), size),
+    getTracks: (page, size) => fnosApi.getTracks(page, size),
     getTrackTotal: () => fnosApi.getTrackTotal(),
 };

@@ -1556,6 +1556,9 @@ export const GridView: React.FC<GridViewProps> = ({
         } else if (step.answer === 'unread') {
             // Why the page took its list for not whole, for the day a listener sees a whole one called so.
             console.log(`[Locate] The list is not whole: ${displayTracks.length} tracks, reading ${isLoading || loading}, filling up ${backgroundLoading}, failed ${hasReadFailed}`);
+        } else if (step.answer === false) {
+            // 答了「不在这里」却找不到原因时，凭这行能看出是键对不上还是歌真的不在这一页。
+            console.info(`[Locate] Not here: ${displayTracks.length} tracks; playing ${locateRequest.songKey}; first card key ${displayTracks.length ? getPlaybackSongKey(displayTracks[0]) : '-'}`);
         }
         answerLocateRequest(locateRequest.nonce, step.answer);
     }, [backgroundLoading, cardsStillArriving, displayTracks.length, gridItems, hasReadFailed, hasSearchQuery, isActive, isLoading, isLocateAsked, loading, locateRequest, searchQuery]);

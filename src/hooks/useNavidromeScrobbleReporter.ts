@@ -33,6 +33,12 @@ export const useNavidromeScrobbleReporter = ({
 
     if (!trackerRef.current) {
         trackerRef.current = new NavidromeScrobbleSessionTracker(({ kind, songId }) => {
+            // 飞牛（fnOS）的曲目复用 Navidrome 载体形态，id 是 `fnos-<guid>`，但 NAS 的音乐网关没有
+            // scrobble 接口：把这种 id 交给 Navidrome 的 /rest/scrobble 只是让它收到一个自己不认识
+            // 的曲目，控制台每次播放都刷一条失败。飞牛的播放次数因此不上报（NAS 侧本来也不统计）。
+            if (songId.startsWith('fnos-')) {
+                return;
+            }
             const config = getNavidromeConfig();
             if (!config) {
                 return;

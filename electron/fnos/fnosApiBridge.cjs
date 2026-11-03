@@ -186,6 +186,10 @@ function createFnosApiBridge({ fetch = (url, options) => require('electron').net
     // The gateway answers 200 for business errors: {code, msg, data}, code 0 = ok.
     if (json.code !== 0) {
       const invalidToken = json.code === 99999 || /invalid token/i.test(String(json.msg || ''));
+      // Diagnostic trail for business errors: without this a failed call is invisible in the
+      // main-process console (the renderer only sees the wrapped error object).
+      console.warn('[fnos-bridge] api error:', path, 'code=' + json.code, 'msg=' + (json.msg || ''),
+        'session=' + (token ? 'yes' : 'no'));
       return { ok: false, error: { code: invalidToken ? 'session-expired' : 'api-error', status: response.status, apiCode: json.code, message: json.msg || '' } };
     }
     return { ok: true, data: json.data };

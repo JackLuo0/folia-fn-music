@@ -43,6 +43,14 @@ describe('home cards', () => {
             { key: 'card:radio:4', kind: 'feed', title: 'Card 4', subtitle: '', coverUrl: undefined, badge: '[feed]' },
         ]);
     });
+
+    it('lets a card override the kind label on its badge (fnos genres)', () => {
+        const items = projectHomeCards([
+            card(1, 'genre', { trackCount: 160, badgeLabel: '风格' }),
+            card(2, 'genre', { trackCount: 0, badgeLabel: '风格' }),
+        ], { kindLabel: kind => `[${kind}]`, trackCount: count => `${count} tracks` });
+        expect(items.map(item => item.badge)).toEqual(['风格 · 160', '风格']);
+    });
 });
 
 describe('collection tracks', () => {

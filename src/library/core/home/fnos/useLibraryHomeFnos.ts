@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { FnosConfig } from '../../../../types/fnos';
-import type { LibraryHomeCard, LibraryHomeListAction, LibraryFnosHomeResource } from '../homeModel.contract';
+import type { LibraryHomeCard, LibraryHomeListAction, LibraryFnosHomeData, LibraryFnosHomeResource } from '../homeModel.contract';
 import {
+    buildFnosAllTracksCard,
     buildFnosSectionCards,
     FNOS_HOME_SECTIONS,
     fnosSectionEmptyFallback,
@@ -14,6 +15,7 @@ import {
 } from './fnosHomeModel';
 import { useFnosHomeSectionStore } from './useFnosHomeSectionStore';
 import { fnosMediaConfig, getFnosCoverUrl } from '../../../../services/fnosMusicService';
+import { useFnosMatchedCovers, getFnosMatchedCover } from '../../../../services/fnosMatchedCovers';
 
 // src/library/core/home/fnos/useLibraryHomeFnos.ts
 // 飞牛页签的模型，照 useLibraryHomeNavidrome：概览资源（首页宿主持有的 core/home/fnos/fnosHomeLibrary，
@@ -29,6 +31,10 @@ export type LibraryHomeFnos = {
     items: LibraryHomeCard[];
     /** 四个 section 各自的卡片（与 items 同一份；首页的直达入口要看当前 section 之外的卡片）。 */
     cardsBySection: Readonly<Record<FnosHomeSection, LibraryHomeCard[]>>;
+    /** 「全部歌曲」集合的标题卡：再点一次「全部歌曲」页签时用它平铺整个曲库（section 里不再摆这张卡）。 */
+    allTracksCard: LibraryHomeCard | null;
+    /** 整个曲库的曲目（「全部歌曲」section 的横排卡片背后就是它们，点一首直接起播整排）。 */
+    allTracks: LibraryFnosHomeData['tracks'];
     isLoading: boolean;
     emptyMessage: string;
     actions: LibraryHomeListAction[];
@@ -47,18 +53,27 @@ export const useLibraryHomeFnos = (resource: LibraryFnosHomeResource): LibraryHo
     const setSection = useFnosHomeSectionStore(state => state.setSection);
 
     // 五个 section 的卡片一起组装、只随数据变：切 section 不重挑虚拟收藏的随机封面。
+    // 播放时在线匹配到的真封面（按 guid 记录）也算一份依赖：命中后横排歌卡要从海报换成真封面。
+    const matchedCoverVersion = useFnosMatchedCovers(state => Object.keys(state.byGuid).length);
     const cardsBySection = useMemo(() => {
-        const cards = { albums: [], 'recently-played': [], playlists: [], artists: [], genres: [] } as Record<FnosHomeSection, LibraryHomeCard[]>;
+        const cards = { all: [], albums: [], 'recently-played': [], playlists: [], artists: [], genres: [] } as Record<FnosHomeSection, LibraryHomeCard[]>;
         if (!config) return cards;
         const coverUrl = (coverId: string | null | undefined, size?: number) => (
             coverId ? getFnosCoverUrl(fnosMediaConfig() || config, coverId, size) : undefined
         );
         for (const entry of FNOS_HOME_SECTIONS) {
-            cards[entry.key] = buildFnosSectionCards(entry.key, data, { t, coverUrl });
+            cards[entry.key] = buildFnosSectionCards(entry.key, data, { t, coverUrl, matchedCoverOf: getFnosMatchedCover });
         }
         return cards;
-    }, [config, data, t]);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [config, data, t, matchedCoverVersion]);
     const items = cardsBySection[section];
+
+    // 「全部歌曲」平铺入口用的标题卡（虚拟卡，不在任何 section 的卡片里）。
+    const allTracksCard = useMemo(
+        () => (config ? buildFnosAllTracksCard(data, { t }) : null),
+        [config, data, t],
+    );
 
     const sections = useMemo(() => FNOS_HOME_SECTIONS.map(entry => ({
         key: entry.key,
@@ -76,6 +91,8 @@ export const useLibraryHomeFnos = (resource: LibraryFnosHomeResource): LibraryHo
         title: t(fnosSectionLabelKey(section)) || fnosSectionFallbackLabel(section),
         items,
         cardsBySection,
+        allTracksCard,
+        allTracks: data.tracks,
         isLoading,
         emptyMessage: t(fnosSectionEmptyKey(section)) || fnosSectionEmptyFallback(section),
         actions: resolveFnosHomeActions(isLoading),

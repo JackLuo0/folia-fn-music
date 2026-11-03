@@ -14,4 +14,6 @@ export const BRAVAIS_SPECIAL_ICONS: Record<LibraryHomeSpecialKind, LucideIcon> =
     'local-favorites': Heart,
     'navidrome-random': Shuffle,
     'navidrome-favorites': Star,
+    'fnos-favorites': Star,
+    'fnos-all-tracks': ListMusic,
 };

@@ -166,7 +166,7 @@ export default {
       "localTitle": "No local music imported yet",
       "localBody": "Choose “{{action}}” under “⋯” in the info strip, and your folders, albums and artists will fill this wall."
     },
-    "special": {"liked": "Liked Songs", "cloud": "Cloud Drive", "personal-fm": "Personal FM", "daily": "Daily Picks", "all-songs": "All Songs", "local-favorites": "Favorites", "navidrome-random": "Random", "navidrome-favorites": "Starred"}
+    "special": {"liked": "Liked Songs", "cloud": "Cloud Drive", "personal-fm": "Personal FM", "daily": "Daily Picks", "all-songs": "All Songs", "local-favorites": "Favorites", "navidrome-random": "Random", "navidrome-favorites": "Starred", "fnos-favorites": "Starred", "fnos-all-tracks": "All Songs"}
   },
   "libraryTui": {
     "back": "Back",
@@ -2467,6 +2467,7 @@ export default {
     "gridViewMinCardOpacityHint": "How faint the cards far from the centre may get",
     "gridViewMinCardOpacityDesc": "How far cards away from the centre are allowed to fade. Higher keeps the outer grid visible, lower puts more focus on the centre.",
     "gridViewCardFalloffReset": "Restore default falloff",
+    "gridViewCardScopeNote": "“Full-bleed cover” and “Square cards” only shape the card wall you get after opening a playlist, album or artist in the Grid (classic) UI; “Minimum card size” and “Minimum card opacity” also drive the home card wall.",
     "disableVisualizerGeometricBackground": "Hide common geometric background",
     "disableVisualizerGeometricBackgroundDesc": "Hide the shared geometric background shapes on the player page.",
     "desktopTrayBehavior": "Desktop window behavior",
@@ -4448,6 +4449,7 @@ export default {
     "genres": "Genres",
     "noGenresFound": "No genres found",
     "allTracks": "All songs",
+    "allTracksHint": "Open the whole library as a flat grid",
     "allTracksDesc": "The whole library, not filtered by genre",
   },
   "hifi": {

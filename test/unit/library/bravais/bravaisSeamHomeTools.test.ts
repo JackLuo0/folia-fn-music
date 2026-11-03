@@ -24,4 +24,19 @@ describe('splitHomeTools', () => {
         expect(ids(split.page)).toEqual(['refresh-navidrome']);
         expect(ids(split.app)).toEqual(['player']);
     });
+
+    it('puts the fnOS roam in the dock (right after the stage) so it is a visible button, not a menu item', () => {
+        // 用户实测找不到漫游：它原本只在「⋯」里。漫游是内容入口（随机起播 NAS 的一批歌），要一直在工具格上。
+        const split = splitHomeTools(['search', 'queue', 'stage', 'settings', 'refresh-fnos', 'roam-fnos'].map(id => tool(id as BravaisHomeToolId)));
+        expect(ids(split.dock)).toEqual(['stage', 'roam-fnos', 'search', 'settings', 'queue']);
+        // 刷新仍是「⋯」里的维护动作，不占格。
+        expect(ids(split.page)).toEqual(['refresh-fnos']);
+    });
+
+    it('puts the fnOS all-tracks direct entry in the dock too', () => {
+        // 「全部歌曲」不再占 section 页签：它是工具格里的直达按钮，一击打开整个曲库的平铺。
+        const split = splitHomeTools(['search', 'queue', 'stage', 'all-tracks-fnos'].map(id => tool(id as BravaisHomeToolId)));
+        expect(ids(split.dock)).toEqual(['stage', 'all-tracks-fnos', 'search', 'queue']);
+        expect(ids(split.page)).toEqual([]);
+    });
 });

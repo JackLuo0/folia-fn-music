@@ -5,6 +5,7 @@ import {
     EyeOff,
     FolderTree,
     ListFilter,
+    ListMusic,
     MonitorPlay,
     MoreHorizontal,
     PanelsTopLeft,
@@ -52,6 +53,8 @@ const TOOL_ICONS: Record<BravaisHomeToolId, React.ComponentType<{ 'aria-hidden'?
     'refresh-fnos': RefreshCw,
     // 飞牛漫游（从 NAS 随机取一批歌当私人 FM 起播）：与 grid 首页飞牛视图的漫游按钮同一个图标。
     'roam-fnos': Shuffle,
+    // 飞牛「全部歌曲」直达：一击打开整个曲库的平铺网格（不占 section 页签）。
+    'all-tracks-fnos': ListMusic,
     'refresh-explore': RefreshCw,
     // 进 Lattice（播放队列）：与 grid 首页 Grid3D 的 Lattice 入口同一个图标（home-lattice-pill）。
     queue: PanelsTopLeft,
@@ -60,8 +63,14 @@ const TOOL_ICONS: Record<BravaisHomeToolId, React.ComponentType<{ 'aria-hidden'?
     settings: Settings,
 };
 
-/** 工具格里固定的三格（加「⋯」共四格），按这个顺序；舞台（有时）单独一行排在最前。 */
-const DOCK_TOOLS: readonly BravaisHomeToolId[] = ['stage', 'search', 'settings', 'queue'];
+/**
+ * 工具格里的固定格，按这个顺序；占整行的（舞台、飞牛漫游）排在最前、各自一行。
+ * 漫游（fnos 页签专属）进工具格而不是只躺在「⋯」里：它是内容入口（随机起播 NAS 的一批歌），
+ * 不是刷新那种维护动作，藏进菜单等于没有（用户实测找不到）。
+ */
+const DOCK_TOOLS: readonly BravaisHomeToolId[] = ['stage', 'roam-fnos', 'all-tracks-fnos', 'search', 'settings', 'queue'];
+/** 占整行、图标旁带短名的格。 */
+const WIDE_TOOLS: ReadonlySet<BravaisHomeToolId> = new Set(['stage', 'roam-fnos']);
 /** 「⋯」里分隔线之后的 app 级入口。 */
 const APP_TOOLS: ReadonlySet<BravaisHomeToolId> = new Set(['player']);
 
@@ -185,7 +194,7 @@ const BravaisSeamHomeTools: React.FC<{
             <div className="bravais-seam-tools">
                 {dock.map((tool) => {
                     const Icon = TOOL_ICONS[tool.id];
-                    const wide = tool.id === 'stage';
+                    const wide = WIDE_TOOLS.has(tool.id);
                     const label = tool.badge ? `${tool.label} · ${tool.badge}` : tool.label;
                     return (
                         <button
@@ -193,7 +202,7 @@ const BravaisSeamHomeTools: React.FC<{
                             type="button"
                             className={`bravais-seam-icon${tool.pressed ? ' is-pressed' : ''}${wide ? ' is-wide' : ''}`}
                             data-bravais-seam-action={tool.id}
-                            data-stage-active={wide ? String(Boolean(tool.active)) : undefined}
+                            data-stage-active={tool.id === 'stage' ? String(Boolean(tool.active)) : undefined}
                             data-bravais-badge={tool.badge ? 'true' : undefined}
                             aria-label={label}
                             aria-pressed={tool.pressed}

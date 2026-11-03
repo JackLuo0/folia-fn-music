@@ -2,6 +2,7 @@ import type { LibraryHomeCard } from './homeModel.contract';
 import { DAILY_RECOMMENDATIONS_CARD_ID, isPersonalFmCard } from './homeCards';
 import { LOCAL_ALL_SONGS_ID } from './localHomeModel';
 import { NAVIDROME_FAVORITES_PLAYLIST_ID, NAVIDROME_RANDOM_PLAYLIST_ID } from './navidrome/navidromeHomeModel';
+import { FNOS_ALL_TRACKS_GENRE_ID, FNOS_FAVORITES_PLAYLIST_ID } from './fnos/fnosHomeModel';
 
 // src/library/core/home/homeSpecialCards.ts
 // 首页卡片里的「特殊集合」：平台或曲库自带、不是用户自建也不是普通条目的那几张（我喜欢的音乐、云盘、私人 FM、每日推荐、
@@ -19,7 +20,9 @@ export type LibraryHomeSpecialKind =
     | 'all-songs'
     | 'local-favorites'
     | 'navidrome-random'
-    | 'navidrome-favorites';
+    | 'navidrome-favorites'
+    | 'fnos-favorites'
+    | 'fnos-all-tracks';
 
 /** 卡片来自哪个来源（同一种身份字段在不同来源里含义不同：本地「我喜欢」与 Navidrome 虚拟歌单都是 isVirtual 的歌单）。 */
 export type LibraryHomeCardSource = 'online' | 'local' | 'navidrome' | 'fnos';
@@ -34,6 +37,8 @@ export const LIBRARY_HOME_SPECIAL_ORDER: readonly LibraryHomeSpecialKind[] = [
     'local-favorites',
     'navidrome-random',
     'navidrome-favorites',
+    'fnos-favorites',
+    'fnos-all-tracks',
 ];
 
 type SpecialCardFields = Pick<LibraryHomeCard, 'id' | 'type' | 'raw' | 'isVirtual'>;
@@ -61,9 +66,11 @@ export const resolveLibraryHomeSpecial = (card: SpecialCardFields, source: Libra
             if (card.id === NAVIDROME_RANDOM_PLAYLIST_ID) return 'navidrome-random';
             if (card.id === NAVIDROME_FAVORITES_PLAYLIST_ID) return 'navidrome-favorites';
             return null;
-        // 飞牛：墙上的歌单 / 风格卡与本地、Navidrome 的 id 空间不同（虚拟「收藏」与风格页的「全部歌曲」是
-        // core/home/fnos 自己的常量），还没有为它们定义直达入口的种类；磁贴的类型标签仍按 type 画。
+        // 飞牛：虚拟「收藏」歌单与风格页第一张「全部歌曲」都是 core/home/fnos 自己的常量，id 空间与
+        // 本地、Navidrome 不相通，所以按来源分开判。
         case 'fnos':
+            if (card.id === FNOS_FAVORITES_PLAYLIST_ID) return 'fnos-favorites';
+            if (card.id === FNOS_ALL_TRACKS_GENRE_ID) return 'fnos-all-tracks';
             return null;
     }
     return null;

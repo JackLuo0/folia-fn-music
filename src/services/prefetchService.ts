@@ -22,6 +22,8 @@ import { getProviderSongMetadata } from './onlineMusic/songMetadata';
 import { ensureTrackProfile, setAnalysisScope } from './automix/profileService';
 import { loadBalanceRecord } from './volumeBalance/balanceRecords';
 import { getNavidromeConfig, navidromeApi } from './navidromeService';
+import { fnosMediaConfig, getFnosStreamUrl } from './fnosMusicService';
+import { fnosTrackGuidOf } from '../utils/appFnosLyrics';
 import { onPlaybackRepresentationRegistered } from './playbackRecovery/representationRegistry';
 import { modeNeedsBeatGrid } from './automix/transitionStrategy';
 import { useLyricSettingsStore } from '../stores/useLyricSettingsStore';
@@ -97,8 +99,22 @@ const analyseForAutomix = (song: SongResult, audioUrl: string | null | undefined
  */
 const libraryAudioUrl = (song: SongResult): string | null => {
     const carrier = resolveNavidromePlaybackCarrier(song);
-    const config = carrier ? getNavidromeConfig() : null;
-    if (!carrier || !config) return null;
+    if (!carrier) return null;
+    // 飞牛曲目复用 Navidrome 载体，但它的 id 是 `fnos-<guid>`：拿 Navidrome 的配置去拼地址只会拼出
+    // 一台 Navidrome 服务器上不存在的曲目（没配 Navidrome 时更是直接拿不到地址）。飞牛的地址按它自己的
+    // 网关现拼，和播放时 songAudioSource 的做法一致。
+    const fnosGuid = fnosTrackGuidOf(carrier);
+    if (fnosGuid !== null) {
+        const fnosConfig = fnosMediaConfig();
+        if (!fnosConfig) return null;
+        try {
+            return getFnosStreamUrl(fnosConfig, fnosGuid);
+        } catch {
+            return null;
+        }
+    }
+    const config = getNavidromeConfig();
+    if (!config) return null;
     try {
         return navidromeApi.getStreamUrl(config, carrier.navidromeData.id);
     } catch {

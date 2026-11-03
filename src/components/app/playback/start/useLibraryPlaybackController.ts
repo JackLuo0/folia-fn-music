@@ -8,8 +8,15 @@ import { ensureLocalSongCoverAsset } from '../../../../services/localMusicServic
 import { addSongsToLocalPlaylist, buildCanonicalLocalSongIdIndex, createLocalPlaylist, getLocalPlaylists, setLocalSongFavorite } from '../../../../services/localPlaylistService';
 import { applyLocalLibraryEntityDisplay, buildLocalQueue, buildNavidromeQueue, buildUnifiedLocalSong, buildUnifiedNavidromeSong, resolveLocalSongMetadata } from '../../../../services/playbackAdapters';
 import { getPrefetchedData, prefetchNearbySongs } from '../../../../services/prefetchService';
+import { recordFnosMatchedCover } from '../../../../services/fnosMatchedCovers';
+import { isGeneratedCoverPlaceholder } from '../../../../utils/coverPlaceholders';
 import { retireBlobUrl } from '../../../../services/playbackBlobUrls';
 import type { ThemeCacheSongKey } from '../../../../services/themeCache';
+
+/** 生成的兜底海报按「没有封面」算：真封面匹配只认服务器/平台上的图。 */
+const unwrapGeneratedPoster = (url: string | null | undefined): string | undefined => (
+    isGeneratedCoverPlaceholder(url) ? undefined : (url || undefined)
+);
 import { hasRenderableLyrics } from '../../../../utils/appPlaybackHelpers';
 import {
     isLocalPlaybackSong,
@@ -1125,8 +1132,10 @@ export function useLibraryPlaybackController({
             }
 
             if (!coverUrl) {
-                coverUrl = getProviderSongMetadata(navidromeSong).coverUrl
-                    || navidromeSong.navidromeData.coverArtUrl
+                // 队列数据里可能塞着本地生成的兜底海报（缺封面的飞牛歌都有）：那是画出来的占位，不算
+                // 「服务器上有图」——把它剥掉，下面的在线匹配才有机会给这首找一张真封面。
+                coverUrl = unwrapGeneratedPoster(getProviderSongMetadata(navidromeSong).coverUrl)
+                    || unwrapGeneratedPoster(navidromeSong.navidromeData.coverArtUrl)
                     || (config && !carrierAddressed ? navidromeApi.getCoverArtUrl(config, navidromeId) : undefined);
             }
 
@@ -1168,6 +1177,29 @@ export function useLibraryPlaybackController({
                 void pendingCoverMatch.then(async (matchedCover) => {
                     if (!matchedCover || givesUp()) return;
                     setManagedCachedCoverUrl(matchedCover.coverUrl);
+                    // 真封面也要落进「当前歌」和「队列」：平铺网格、侧边列表这些界面从歌曲数据里的
+                    // album.coverUrl / navidromeData.coverArtUrl 取图，只改播放器的 managed 缓存的
+                    // 话，卡片上还是那张生成的海报。
+                    const withMatchedCover = (song: SongResult): SongResult => {
+                        const carrier = song as SongResult & { navidromeData?: NavidromeSong };
+                        return {
+                            ...song,
+                            album: song.album ? { ...song.album, coverUrl: matchedCover.coverUrl } : song.album,
+                            ...(carrier.navidromeData
+                                ? { navidromeData: { ...carrier.navidromeData, coverArtUrl: matchedCover.coverUrl } }
+                                : {}),
+                        };
+                    };
+                    const playing = usePlaybackStore.getState();
+                    if (isSamePlaybackSong(playing.currentSong, unifiedSong)) {
+                        setCurrentSong(previous => (previous ? withMatchedCover(previous) : previous));
+                    }
+                    if (playing.playQueue.some(song => isSamePlaybackSong(song, unifiedSong))) {
+                        setPlayQueue(playing.playQueue.map(song => (isSamePlaybackSong(song, unifiedSong) ? withMatchedCover(song) : song)));
+                    }
+                    // 飞牛曲目再记一份 guid → 封面：集合资源订阅了它，已经打开的网格不用重读 NAS。
+                    const fnosGuid = fnosTrackGuidOf(navidromeSong);
+                    if (fnosGuid) recordFnosMatchedCover(fnosGuid, matchedCover.coverUrl);
                     try {
                         await saveToCache(getNavidromeMatchCacheKey(navidromeSong), {
                             ...(matchData ?? {}),

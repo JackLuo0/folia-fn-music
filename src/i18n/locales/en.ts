@@ -466,7 +466,7 @@ export default {
     "confirm": "Confirm",
     "stageWaiting": "Waiting for external Stage input",
     "stageActionUnavailable": "This action is unavailable in Stage mode",
-    "latticeUnavailableInFm": "Lattice does not support Personal FM mode",
+    "latticeUnavailableInFm": "Queue collage is unavailable in Personal FM — play any album or playlist to leave FM",
     "latticeFmOpenedInPlayer": "Lattice does not support Personal FM mode. Opened the standard player instead",
     "noPlayableSongs": "No playable songs in this list",
     "songUnavailableTag": "Unavailable",

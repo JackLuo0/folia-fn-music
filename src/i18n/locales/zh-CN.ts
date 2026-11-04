@@ -466,7 +466,7 @@ export default {
     "confirm": "确定",
     "stageWaiting": "等待连接",
     "stageActionUnavailable": "Stage 模式下不支持这个操作",
-    "latticeUnavailableInFm": "Lattice 不支持私人 FM 模式",
+    "latticeUnavailableInFm": "私人 FM 中不能打开队列拼贴，播放任意专辑或歌单即可退出 FM",
     "latticeFmOpenedInPlayer": "Lattice 不支持私人 FM 模式，已使用普通播放器打开",
     "noPlayableSongs": "列表中没有可播放的歌曲",
     "songUnavailableTag": "已下架",

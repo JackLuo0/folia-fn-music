@@ -821,6 +821,8 @@ export function usePlaybackQueueController({
                 shouldNavigateToPlayer,
                 unifiedQueue: newQueue,
                 queueRewritten,
+                // The FM state for this play was written above: the landing keeps it.
+                keepsFmMode: true,
             });
             return;
         }
@@ -846,6 +848,8 @@ export function usePlaybackQueueController({
                 shouldNavigateToPlayer,
                 unifiedQueue: newQueue,
                 queueRewritten,
+                // As for a local song: this play's FM state is already written.
+                keepsFmMode: true,
             });
             return;
         }

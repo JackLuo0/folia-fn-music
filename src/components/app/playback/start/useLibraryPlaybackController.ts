@@ -65,7 +65,7 @@ import { buildLocalSongLyricMatchContext, shouldRefreshLocalSongLyricsFromMetada
 import { getLocalLibraryCatalogSnapshot } from '../../../../services/localLibraryEntityRepository';
 import { setStatusMessage as setStatusMsg } from '../../../../stores/useStatusMessageStore';
 import { useLyricSettingsStore } from '../../../../stores/useLyricSettingsStore';
-import { setActiveLocalLyricsSource, setAudioSrc, setCachedCoverUrl, setCurrentLineIndex, setCurrentSong, setPlayerState, setPlayQueue, startLoadingToPlay } from '../../../../stores/usePlaybackStore';
+import { setActiveLocalLyricsSource, setAudioSrc, setCachedCoverUrl, setCurrentLineIndex, setCurrentSong, setIsFmMode, setPlayerState, setPlayQueue, startLoadingToPlay } from '../../../../stores/usePlaybackStore';
 import { askedSongKeyRef, askForSong, keepSongsOfProvidersStanding, playsDroppedSoFar, providerDropsSoFar, replaceShownSong, showSong, startPlay } from '../currentSong';
 import { loadLocalSongAudio, loadLocalSongHifiSource, loadNavidromeSongAudio } from '../source/songAudioSource';
 import { beginHifiTrack, hifiRouteFor } from '../../../../services/hifi/hifiPlayback';
@@ -727,6 +727,9 @@ export function useLibraryPlaybackController({
         const queueRewritten = queueRewrittenFor(options);
         const start = playStartOf(options);
         interruptStagePlaybackForMainTransition();
+        // 普通播放（从专辑/歌单/平铺网格点出来的）结束私人 FM；playSong 转交过来的那次已经写好 FM 状态，
+        // 由 keepsFmMode 标出来，别在这里抹掉（否则漫游的下一首会顺手把电台关掉）。
+        if (!options.keepsFmMode) setIsFmMode(false);
 
         // Asked before the file is read: on the HiFi route mpv reads the file itself, and no blob URL is made.
         const onHifi = hifiRouteFor('local', `local:${localSong.id}`) === 'hifi';
@@ -921,6 +924,9 @@ export function useLibraryPlaybackController({
         const queueRewritten = queueRewrittenFor(options);
         const start = playStartOf(options);
         interruptStagePlaybackForMainTransition();
+        // 与 onPlayLocalSong 同一条：普通播放收掉私人 FM（飞牛/网盘/专辑点播都走这里），
+        // playSong 转交的那次带 keepsFmMode 标着，不动。
+        if (!options.keepsFmMode) setIsFmMode(false);
 
         const shouldNavigateToPlayer = options.shouldNavigateToPlayer ?? true;
         // fnOS (飞牛) 的曲目以 Navidrome 载体形态进来但自带流地址（指向 NAS）：不需要 Navidrome 配置。
@@ -1427,7 +1433,7 @@ export function useLibraryPlaybackController({
             await onPlayNavidromeSong(
                 (matchedFor as SongResult & { navidromeData: NavidromeSong; }).navidromeData,
                 navidromeQueue,
-                { unifiedQueue: playQueue },
+                { unifiedQueue: playQueue, keepsFmMode: true },
             );
             setStatusMsg({ type: 'success', text: t('status.matchSuccessful') || 'Match successful' });
         }

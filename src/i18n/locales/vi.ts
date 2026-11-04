@@ -466,7 +466,7 @@ export default {
     "confirm": "Xác nhận",
     "stageWaiting": "Đang chờ tín hiệu Stage",
     "stageActionUnavailable": "Thao tác không hỗ trợ trong chế độ Stage",
-    "latticeUnavailableInFm": "Lattice không hỗ trợ chế độ FM cá nhân",
+    "latticeUnavailableInFm": "Không mở được bảng ghép hàng đợi trong FM cá nhân — phát một album hoặc danh sách phát bất kỳ để thoát FM",
     "latticeFmOpenedInPlayer": "Lattice không hỗ trợ chế độ FM cá nhân. Đã mở bằng trình phát chuẩn",
     "noPlayableSongs": "Không có bài hát khả dụng trong danh sách",
     "songUnavailableTag": "Không khả dụng",

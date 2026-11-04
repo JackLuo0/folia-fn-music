@@ -30,6 +30,17 @@ export type PlaybackNavigationOptions = {
      */
     queueRewritten?: () => boolean;
     /**
+     * true: this play carries whatever queue mode is already on, Personal FM included.
+     *
+     * Only two callers say so — playSong's handover to onPlayLocalSong / onPlayNavidromeSong (it has
+     * already written the FM state for this play), and the re-play of a song after its lyric match.
+     * Every other play of a local or Navidrome song is a plain one and ends Personal FM: without that,
+     * a library play made while the radio was on left a plain queue the app still called a radio —
+     * Lattice and the queue tools stayed shut for the rest of the session, and the saved flag brought
+     * the same shut door back on the next launch.
+     */
+    keepsFmMode?: boolean;
+    /**
      * Where a local or Navidrome song starts, in seconds, instead of its beginning: the web route's
      * deck seeks there once its metadata is in, the HiFi route loads mpv there. Set by the HiFi bridge
      * when it moves the song it was playing to the other engine (a HiFi failure, HiFi switched off, a

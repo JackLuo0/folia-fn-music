@@ -64,13 +64,13 @@ const TOOL_ICONS: Record<BravaisHomeToolId, React.ComponentType<{ 'aria-hidden'?
 };
 
 /**
- * 工具格里的固定格，按这个顺序；占整行的（舞台、飞牛漫游）排在最前、各自一行。
+ * 工具格里的固定格，按这个顺序；占整行的（舞台、飞牛漫游、飞牛全部歌曲）排在最前、各自一行。
  * 漫游（fnos 页签专属）进工具格而不是只躺在「⋯」里：它是内容入口（随机起播 NAS 的一批歌），
- * 不是刷新那种维护动作，藏进菜单等于没有（用户实测找不到）。
+ * 不是刷新那种维护动作，藏进菜单等于没有（用户实测找不到）。「全部歌曲」同理（用户要求与漫游同排法）。
  */
 const DOCK_TOOLS: readonly BravaisHomeToolId[] = ['stage', 'roam-fnos', 'all-tracks-fnos', 'search', 'settings', 'queue'];
-/** 占整行、图标旁带短名的格。 */
-const WIDE_TOOLS: ReadonlySet<BravaisHomeToolId> = new Set(['stage', 'roam-fnos']);
+/** 占整行、图标旁带短名的格（飞牛「全部歌曲」与漫游同排法：都是内容入口，带字才找得到）。 */
+const WIDE_TOOLS: ReadonlySet<BravaisHomeToolId> = new Set(['stage', 'roam-fnos', 'all-tracks-fnos']);
 /** 「⋯」里分隔线之后的 app 级入口。 */
 const APP_TOOLS: ReadonlySet<BravaisHomeToolId> = new Set(['player']);
 

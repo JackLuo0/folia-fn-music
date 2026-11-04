@@ -329,7 +329,9 @@ export default async function viteConfig(_config: ConfigEnv): Promise<UserConfig
       '__BUILD_COMMIT__': JSON.stringify(buildCommit),
       '__BUILD_KIND__': JSON.stringify(buildKind.kind),
       '__BUILD_HOST__': JSON.stringify(buildKind.host ?? ''),
-      '__APP_VERSION__': JSON.stringify(JSON.parse(fs.readFileSync(path.resolve(__dirname, 'package.json'), 'utf-8')).version),
+      // APP_VERSION 可用于 4 段版本号（如 0.7.25.2）——semver 不接受 4 段，package.json 只能写 0.7.25，
+      // 由打包脚本通过环境变量把显示版本抬到 0.7.25.2（与 electron-builder 的 buildNumber 对齐）。
+      '__APP_VERSION__': JSON.stringify(process.env.APP_VERSION?.trim() || JSON.parse(fs.readFileSync(path.resolve(__dirname, 'package.json'), 'utf-8')).version),
       '__APP_VERSION_LABEL__': JSON.stringify(appVersionLabel),
       '__APP_RELEASE_CHANNEL__': JSON.stringify(appReleaseChannel),
       '__DOCKER_STACK_VERSION__': JSON.stringify(dockerStackVersion)

@@ -448,9 +448,11 @@ export const BravaisHomeFnos: React.FC<BravaisHomeSourceCommonProps & {
         }
         if (hasConfig) {
             // 「全部歌曲」直达：不占 section 页签，一击打开整个曲库的平铺网格。
+            // 与漫游一样占工具格一整行、图标旁带短名（用户要求：藏在纯图标格里找不到）。
             tools.push({
                 id: 'all-tracks-fnos',
                 label: t('fnos.allTracks') || '全部歌曲',
+                shortLabel: t('fnos.allTracks') || '全部歌曲',
                 run: openAllTracks,
             });
         }

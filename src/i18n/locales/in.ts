@@ -466,7 +466,7 @@ export default {
     "confirm": "Konfirmasi",
     "stageWaiting": "Menunggu input Stage eksternal",
     "stageActionUnavailable": "Aksi ini tidak tersedia di mode Stage",
-    "latticeUnavailableInFm": "Lattice tidak mendukung mode Personal FM",
+    "latticeUnavailableInFm": "Kolase antrean tidak tersedia dalam mode Personal FM — putar album atau playlist apa pun untuk keluar dari FM",
     "latticeFmOpenedInPlayer": "Lattice tidak mendukung mode Personal FM. Pemutar standar dibuka sebagai gantinya",
     "noPlayableSongs": "Tidak ada lagu yang bisa diputar di daftar ini",
     "songUnavailableTag": "Tidak Tersedia",

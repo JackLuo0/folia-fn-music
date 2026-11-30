@@ -15,9 +15,10 @@ import { omni } from '../../../../services/onlineMusic/omni';
 import { useGridViewSettingsStore } from '../../../../stores/useGridViewSettingsStore';
 import { useHomeLayoutSettingsStore } from '../../../../stores/useHomeLayoutSettingsStore';
 import { useOnlineProviderAccountStore } from '../../../../stores/useOnlineProviderAccountStore';
+import { SCRATCHPAD_HANDLE_STYLE_LABEL_KEYS, SCRATCHPAD_HANDLE_STYLES, useScratchpadSettingsStore } from '../../../../stores/useScratchpadSettingsStore';
 import { Button, Chips, Group, PictureChoice, Reveal, Row, Segmented, Slider, Toggle, option, type SettingsGroupDef, type SettingsOptionDef } from '../kit';
 import { BRAVAIS_WALL_OPTIONS, BravaisWallGroup } from './BravaisWallGroup';
-import { GridCardsPreview, HomeCardStylePicture } from './pictures';
+import { GridCardsPreview, HomeCardStylePicture, ScratchpadHandleStylePicture } from './pictures';
 
 // src/components/modal/settings/pages/HomePage.tsx
 // The 主页与歌单 page: which library UI the home screen, collections and artists are browsed in
@@ -26,16 +27,21 @@ import { GridCardsPreview, HomeCardStylePicture } from './pictures';
 // home cards are drawn and the look of the card grid a playlist or album opens into. Every library
 // UI reads the entries; the card style, the remembered card and the card grid only the grid
 // (isGridLibraryActive), so under another UI they are not drawn and the search leaves them out.
+// Last, the scratchpad's group: whether its tab on the left edge shows, how high on the edge it sits, and
+// what it looks like while the pointer is away (small and faint; it opens into the full tab on hover).
 
 // The choice of suite is not part of the config export.
 const SUITE: SettingsGroupDef = { id: 'librarySuite', titleKey: 'options.librarySuite', available: hasLibrarySuiteChoice };
 const HOME: SettingsGroupDef = { id: 'homeScreen', titleKey: 'options.settingsHeadingHome' };
 const GRID: SettingsGroupDef = { id: 'gridViewCardSettings', titleKey: 'options.gridViewCardSettings', available: isGridLibraryActive };
 const GRID_ONLY = { available: isGridLibraryActive };
+const SCRATCHPAD: SettingsGroupDef = { id: 'scratchpadSettings', titleKey: 'options.scratchpadSettings' };
 
 const O = {
     suite: option(SUITE, 'librarySuiteChoice', 'options.librarySuite'),
     tabs: option(HOME, 'homeTabsVisibility', 'options.homeTabsVisibility'),
+    tabFolia: option(HOME, 'showHomeTabFolia', 'options.showHomeTabFolia'),
+    onlineTabs: option(HOME, 'homeOnlineTabsVisibility', 'options.homeOnlineTabsVisibility'),
     tabPlaylist: option(HOME, 'showHomeTabPlaylist', 'options.showHomeTabPlaylist'),
     tabRadio: option(HOME, 'showHomeTabRadio', 'options.showHomeTabRadio'),
     tabExplore: option(HOME, 'showHomeTabExplore', 'options.showHomeTabExplore'),
@@ -47,6 +53,9 @@ const O = {
     squareCard: option(GRID, 'gridViewSquareCard', 'options.gridViewSquareCard'),
     minCardScale: option(GRID, 'gridViewMinCardScale', 'options.gridViewMinCardScale'),
     minCardOpacity: option(GRID, 'gridViewMinCardOpacity', 'options.gridViewMinCardOpacity'),
+    scratchpadShowHandle: option(SCRATCHPAD, 'scratchpadShowHandle', 'options.scratchpadShowHandle'),
+    scratchpadHandlePosition: option(SCRATCHPAD, 'scratchpadHandlePosition', 'options.scratchpadHandlePosition'),
+    scratchpadHandleStyle: option(SCRATCHPAD, 'scratchpadHandleStyle', 'options.scratchpadHandleStyle'),
 };
 
 export const OPTIONS: SettingsOptionDef[] = [...Object.values(O), ...BRAVAIS_WALL_OPTIONS];
@@ -58,6 +67,7 @@ const HomePage: React.FC = () => {
     const activeSuiteId = useActiveLibrarySuiteId();
     const isGridActive = useIsGridLibraryActive();
     const home = useHomeLayoutSettingsStore(useShallow(state => ({
+        tabFolia: state.showHomeTabFolia,
         tabPlaylist: state.showHomeTabPlaylist,
         tabRadio: state.showHomeTabRadio,
         tabAlbums: state.showHomeTabAlbums,
@@ -65,6 +75,7 @@ const HomePage: React.FC = () => {
         tabExplore: state.showHomeTabExplore,
         cardStyle: state.grid3dCardStyle,
         rememberPosition: state.rememberHomeCardPosition,
+        setTabFolia: state.handleToggleHomeTabFolia,
         setTabPlaylist: state.handleToggleHomeTabPlaylist,
         setTabRadio: state.handleToggleHomeTabRadio,
         setTabAlbums: state.handleToggleHomeTabAlbums,
@@ -83,6 +94,14 @@ const HomePage: React.FC = () => {
         setMinCardScale: state.handleSetGridViewMinCardScale,
         setMinCardOpacity: state.handleSetGridViewMinCardOpacity,
         resetFalloff: state.resetGridViewCardFalloff,
+    })));
+    const scratchpad = useScratchpadSettingsStore(useShallow(state => ({
+        showHandle: state.showHandle,
+        handlePosition: state.handlePosition,
+        handleStyle: state.handleStyle,
+        setShowHandle: state.setShowHandle,
+        setHandlePosition: state.setHandlePosition,
+        setHandleStyle: state.setHandleStyle,
     })));
     // The capsule has an explore tab only where the platform in use has an explore page.
     const hasExplore = useOnlineProviderAccountStore(() => omni.getActiveCapabilities().explore === true);
@@ -104,15 +123,25 @@ const HomePage: React.FC = () => {
             <BravaisWallGroup />
 
             <Group def={HOME}>
-                {/* The entries are one option: one row, a chip for each, named and ordered as the home screen has them. */}
+                {/* The home tabs come in two levels, and so do these: the first row is the groups that can be hidden (the
+                    online group goes when all of its pages are off, Navidrome follows its own switch), the second the
+                    pages of the online group. Each is a chip, named and ordered as the home screen has them. The stored
+                    switches are the ones from before the two levels, so an old profile keeps what it had hidden. */}
                 <Row option={O.tabs}>
                     <Chips
                         items={[
+                            { id: O.tabFolia.id, label: t('home.foliaTab'), checked: home.tabFolia, onChange: home.setTabFolia },
+                            { id: O.tabLocal.id, label: t('localMusic.folder'), checked: home.tabLocal, onChange: home.setTabLocal },
+                        ]}
+                    />
+                </Row>
+                <Row option={O.onlineTabs} note={t('options.homeOnlineTabsVisibilityDesc')}>
+                    <Chips
+                        items={[
                             { id: O.tabPlaylist.id, label: t('home.playlists'), checked: home.tabPlaylist, onChange: home.setTabPlaylist },
-                            { id: O.tabRadio.id, label: t('home.radio'), checked: home.tabRadio, onChange: home.setTabRadio },
+                            { id: O.tabRadio.id, label: t('home.radioTab'), checked: home.tabRadio, onChange: home.setTabRadio },
                             { id: O.tabExplore.id, label: t('home.explore'), checked: home.tabExplore, onChange: home.setTabExplore, disabled: !hasExplore },
                             { id: O.tabAlbums.id, label: t('home.albums'), checked: home.tabAlbums, onChange: home.setTabAlbums },
-                            { id: O.tabLocal.id, label: t('localMusic.folder'), checked: home.tabLocal, onChange: home.setTabLocal },
                         ]}
                     />
                 </Row>
@@ -185,6 +214,36 @@ const HomePage: React.FC = () => {
                     </Row>
                 </Group>
             )}
+
+            <Group def={SCRATCHPAD}>
+                <Row option={O.scratchpadShowHandle} note={t('options.scratchpadShowHandleDesc')}>
+                    <Toggle checked={scratchpad.showHandle} onChange={scratchpad.setShowHandle} />
+                </Row>
+                {/* The height and the look only mean anything while the tab is drawn. */}
+                <Reveal when={scratchpad.showHandle}>
+                    <Row sub option={O.scratchpadHandleStyle} note={t('options.scratchpadHandleStyleDesc')}>
+                        <PictureChoice
+                            value={scratchpad.handleStyle}
+                            options={SCRATCHPAD_HANDLE_STYLES.map(style => ({
+                                value: style,
+                                label: t(SCRATCHPAD_HANDLE_STYLE_LABEL_KEYS[style]),
+                                picture: <ScratchpadHandleStylePicture handleStyle={style} />,
+                            }))}
+                            onChange={scratchpad.setHandleStyle}
+                        />
+                    </Row>
+                    <Row sub option={O.scratchpadHandlePosition} note={t('options.scratchpadHandlePositionDesc')}>
+                        <Slider
+                            value={scratchpad.handlePosition}
+                            min={0}
+                            max={1}
+                            step={0.01}
+                            onChange={scratchpad.setHandlePosition}
+                            format={percent}
+                        />
+                    </Row>
+                </Reveal>
+            </Group>
         </>
     );
 };

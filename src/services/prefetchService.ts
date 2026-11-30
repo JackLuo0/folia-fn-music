@@ -6,17 +6,19 @@
  */
 
 import { ReplayGainInfo, SongResult, LyricData, OnlineLyricsState, type LyricProviderSource } from '../types';
-import { migrateLyricDataRenderHints } from '../utils/lyrics/renderHints';
+import { readCachedPlaybackLyrics } from './onlineMusic/cachedPlaybackLyrics';
 import { isPureMusicLyricText } from '../utils/lyrics/pureMusic';
 import { autoMatchBestLyric } from '../utils/lyrics/autoMatchBestLyric';
 import { getPlatformLyricSource } from '../utils/lyrics/lyricSources';
+import { settlesOnOwnWordTiming } from '../utils/lyrics/ownWordTiming';
 import { loadOnlineLyricsState, markOnlineLyricsPureMusic, resolveOnlineLyrics, saveOnlineLyricsState } from '../utils/onlineLyricsState';
 import type { AudioQualityPreference, MediaId } from '../types/onlineMusic';
 import { getPlaybackSongKey, getPlaybackSourceRef, resolveNavidromePlaybackCarrier } from '../utils/appPlaybackGuards';
 import { nextTransitionSong, queueIndexOf } from '../utils/playbackNeighbors';
 import { omni } from './onlineMusic/omni';
+import { itemTraits, soundsInHost } from './onlineMusic/itemTraits';
 import { getSongResourceCacheKey } from './onlineMusic/resourceKeys';
-import { getSongCacheWithLegacyMigration, hasCachedSongAudio } from './onlineMusic/resourceCache';
+import { hasCachedSongAudio } from './onlineMusic/resourceCache';
 import { toPlayableAudioUrl, toSafePlaybackUrl } from '../utils/appPlaybackHelpers';
 import { getProviderSongMetadata } from './onlineMusic/songMetadata';
 import { ensureTrackProfile, setAnalysisScope } from './automix/profileService';
@@ -32,6 +34,7 @@ import { useAudioSettingsStore } from '../stores/useAudioSettingsStore';
 import { onlineFailureOf } from './onlineMusic/failure/onlineFailureCase';
 import { noteOnlineRequestCooldown, onlineRequestCooldown } from './onlineMusic/failure/onlineRequestCooldown';
 import { usePlaybackStore } from '../stores/usePlaybackStore';
+import { getExternalSong, isExternalPlaybackReadyForPrefetch, subscribeExternalPlayback } from './onlineMusic/externalPlayback';
 
 // Prefetch configuration
 //
@@ -182,6 +185,25 @@ const touchPrefetchCacheEntry = (songKey: string, data: PrefetchedSongData): Pre
 
 // Track current prefetch operation to cancel on queue change
 let currentPrefetchAbortController: AbortController | null = null;
+
+// A restored or buffering external player gets the page's network capacity before nearby metadata.
+const waitForExternalPrefetch = (song: SongResult, signal: AbortSignal): Promise<boolean> => {
+    if (signal.aborted) return Promise.resolve(false);
+    if (isExternalPlaybackReadyForPrefetch(song)) return Promise.resolve(true);
+    return new Promise(resolve => {
+        const finish = (ready: boolean) => {
+            unsubscribe();
+            signal.removeEventListener('abort', abort);
+            resolve(ready);
+        };
+        const abort = () => finish(false);
+        const unsubscribe = subscribeExternalPlayback(() => {
+            if (isExternalPlaybackReadyForPrefetch(song)) finish(true);
+            else if (!getExternalSong() || getPlaybackSongKey(getExternalSong()!) !== getPlaybackSongKey(song)) finish(false);
+        });
+        signal.addEventListener('abort', abort, { once: true });
+    });
+};
 /**
  * Check if a prefetched URL is still valid (not expired)
  */
@@ -195,6 +217,10 @@ export const isUrlValid = (fetchedAt: number): boolean => {
  * @param requiredQuality - The audio quality to validate against (optional)
  */
 export const getPrefetchedData = (song: SongResult, requiredQuality?: AudioQualityPreference): PrefetchedSongData | null => {
+    // A song of a source switched to "used only for matching" or off does not play (Folium 2.0 plan §5.3): what
+    // was fetched for it before is not handed out, so no deck warms with it or plays it.
+    const sourceRef = getPlaybackSourceRef(song);
+    if (sourceRef.kind === 'online' && !omni.isSourceSwitchedOn(sourceRef.providerId)) return null;
     const songKey = getPrefetchSongKey(song);
     const songId = song.id;
     const cached = prefetchCache.get(songKey);
@@ -252,6 +278,8 @@ export const resolvePrefetchAudioUrl = async (
 ): Promise<PrefetchedAudioUrl | null> => {
     const sourceRef = getPlaybackSourceRef(song);
     const providerId = sourceRef.kind === 'online' ? sourceRef.providerId : undefined;
+    // The provider's own player fetches what it plays; there is no URL for this app to prefetch.
+    if (!soundsInHost(song)) return null;
     try {
         // A copy fetched at another level than the one asked for does not count: playback will
         // pass it over, so the song gets a URL here like one with no copy.
@@ -358,11 +386,11 @@ const prefetchSong = async (
         }
     }
 
-    // Prefetch lyrics (if not cached)
-    if (!data.lyrics) {
+    // Prefetch lyrics (if not cached), for an item that has any (itemTraits, plan §4.4)
+    if (!data.lyrics && itemTraits(song).lyrics !== 'none') {
         try {
             // Check IndexedDB cache first
-            const cachedLyrics = await getSongCacheWithLegacyMigration<LyricData>('lyric', song, migrateLyricDataRenderHints);
+            const cachedLyrics = await readCachedPlaybackLyrics(song);
             if (cachedLyrics) {
                 console.log(`[Prefetch] Lyrics in IndexedDB for: ${song.name}`);
                 data.lyrics = cachedLyrics;
@@ -400,7 +428,16 @@ const prefetchSong = async (
   const settingsLyricSettings = useLyricSettingsStore.getState();
                 const autoUseBest = settingsLyricSettings.autoUseBestLyric;
                 const preferredSource = settingsLyricSettings.preferredAlternativeLyricSource;
-                const shouldAutoMatch = autoUseBest && !onlineLyricsState?.hasOnlineOverride;
+                // A provider's own word-level timing is not searched for another source while it
+                // is also the preferred one (the matcher enforces this too; skipping the search
+                // here also avoids the requests). Any other preferred source is still asked.
+                const keepsOwnWordTiming = settlesOnOwnWordTiming({
+                    ownSource: getPlatformLyricSource(sourceRef.providerId)?.id,
+                    prefersOwn: omni.prefersOwnWordByWordLyrics(song),
+                    lyrics: parsedLyrics,
+                    keepOwn: settingsLyricSettings.keepProviderWordTiming,
+                }, preferredSource);
+                const shouldAutoMatch = autoUseBest && itemTraits(song).lyrics === 'match' && !onlineLyricsState?.hasOnlineOverride && !keepsOwnWordTiming;
 
                 if (shouldAutoMatch) {
                     try {
@@ -410,7 +447,9 @@ const prefetchSong = async (
                         const bestMatch = await autoMatchBestLyric(song.name, artistName, metadata.durationMs, {
                             album: metadata.album?.name,
                             preferredSource: settingsLyricSettings.preferredAlternativeLyricSource,
+                            keepOwnWordTiming: settingsLyricSettings.keepProviderWordTiming,
                             alternateArtist: () => omni.getAlternateArtistName(song),
+                            searchAlias: () => omni.getLyricSearchAlias(song),
                             ...(ownLyricSource
                                 ? { providerCandidate: {
                                     providerId: ownLyricSource.id,
@@ -541,6 +580,8 @@ export const prefetchNearbySongs = async (
     }
     currentPrefetchAbortController = new AbortController();
     const signal = currentPrefetchAbortController.signal;
+    if (omni.canPlayExternally(currentSong) && !(await waitForExternalPrefetch(currentSong, signal))) return;
+    if (signal.aborted) return;
 
     // Find current song index in queue
     const currentSongKey = getPrefetchSongKey(currentSong);

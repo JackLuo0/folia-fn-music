@@ -1,4 +1,4 @@
-import type { BravaisLayerEntries, BravaisLayerWall, BravaisSeamAlbum, BravaisSeamArtist, BravaisSeamCollection, BravaisSeamFilter } from './bravaisSeamModels';
+import type { BravaisLayerEntries, BravaisLayerWall, BravaisSeamAlbum, BravaisSeamArtist, BravaisSeamArtistSongs, BravaisSeamCollection, BravaisSeamFilter } from './bravaisSeamModels';
 import type { BravaisHomeLayer, BravaisHomeSeam } from './bravaisHomeModels';
 import type { LibraryHomeSpecialKind } from '../../core/home/homeSpecialCards';
 import type { BravaisLayerShape } from './bravaisWallShape';
@@ -9,7 +9,8 @@ import type { BravaisLayerShape } from './bravaisWallShape';
 // 回调的参数一律是条目 key（BravaisItem.key），surface 自己把 key 映射回曲目 / 卡片。
 
 /** 磁贴上的内容种类（设计稿 §6；'wall' 留白由 stage 自己画，不出现在条目里）。 */
-export type BravaisItemKind = 'track' | 'playlist' | 'album' | 'artist' | 'folder' | 'feed';
+/** tag：首页 Folia「标签」页签的卡（速记簿「时刻」里打的标签）。 */
+export type BravaisItemKind = 'track' | 'playlist' | 'album' | 'artist' | 'folder' | 'feed' | 'tag';
 
 /** 专辑墙上曲目封面的画法（bravaisAlbumWall）：整面墙拼成一张封面，或从封面上切下来的碎片。 */
 export type BravaisCoverArt = { mode: 'mosaic' | 'shard'; url: string };
@@ -21,11 +22,18 @@ export type BravaisItem = {
     kind: BravaisItemKind;
     title: string;
     subtitle: string;
+    /** 副标题的悬停说明（换过来源的行）；没有就不给。 */
+    subtitleHint?: string;
     coverUrl?: string;
     /** 专辑墙（has-album-wall）上这首的封面画法；没有就照常画整张封面。 */
     coverArt?: BravaisCoverArt;
     /** 徽标文字：集合层是条目序号（01、02…），首页与歌手页是种类（歌单 / 专辑…），集合带曲目数（「歌单 · 124」）。 */
     badge: string;
+    /**
+     * 徽标是歌曲的序号（formatEntryBadge 给的，集合页与歌手页的歌曲）而不是种类文字。「只显示正在播放的序号」（#930）
+     * 按它藏起其他歌曲的序号，不从徽标文字猜。
+     */
+    badgeIsIndex?: boolean;
     /**
      * 集合的曲目数（已翻译的「N 首」，设计稿 §7.7）：只有集合（专辑 / 歌单 / 文件夹 / 每日推荐）有，而且只在曲目数已知时给；
      * 它进磁贴的可访问名，标签上写的是「种类 · N」；给了它，副标题里就不再重复曲目数。
@@ -61,6 +69,8 @@ export type BravaisSeamTab = {
     label: string;
     active: boolean;
     disabled: boolean;
+    /** 页签的 title（不可用的原因）；不给就是 label。 */
+    title?: string;
 };
 
 /** 缝里画什么（设计稿 §5「内容」）。文案都是已翻译的。 */
@@ -77,7 +87,11 @@ export type BravaisSeamModel = {
     onSelectTab?: (key: string) => void;
     /** 播放 / 加入当前范围；没声明或不可用时不给。 */
     onPlayScope?: () => void;
+    /** 随机播放当前范围（core 的 shuffle-scope）：给了，「播放全部」就切成两半，右边一格是它（BravaisSeamPlayScope）。 */
+    onShuffleScope?: () => void;
     onEnqueueScope?: () => void;
+    /** 歌手页：打开这位歌手的「全部歌曲」（#918，倾斜信息条上的按钮）；没声明或不可用时不给。 */
+    onOpenAllSongs?: () => void;
     /**
      * 这面墙的「当前页过滤」输入位（设计稿 §7.6）：首页各页签、集合、歌手页、目录面板都有；suite 没声明过滤时不给。
      * 完整信息条、面板与首页窄缝把它画成缝自己的输入框（BravaisSeamFilterField）。
@@ -89,6 +103,8 @@ export type BravaisSeamModel = {
     home?: BravaisHomeSeam;
     /** B8 歌手页：头像、别名、简介与统计（ArtistGridView 的信息）。 */
     artist?: BravaisSeamArtist;
+    /** 歌手的「全部歌曲」那一层：画成歌手海报的变体（见 bravaisSeamModels 的 BravaisSeamArtistSongs）。 */
+    artistSongs?: BravaisSeamArtistSongs;
     /** 专辑页：封面、歌手、年份与元信息（左边钉住的专辑海报，见 bravaisAlbumModel）。只有专辑类型的集合有。 */
     album?: BravaisSeamAlbum;
     /** B8：播放 / 加入当前范围的按钮文案（歌手页是「播放热门」「加入热门歌曲」）；不给就是「播放全部」「加入队列」。 */

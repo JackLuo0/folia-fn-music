@@ -7,7 +7,7 @@ import { selectDisplaySong, usePlaybackStore } from '../../stores/usePlaybackSto
 import { getSongArtistLabel } from '../../services/onlineMusic/songMetadata';
 import { getPlaybackSongKey } from '../../utils/appPlaybackGuards';
 import { isTextEntryTarget } from '../../utils/keyboardTargets';
-import { canSaveQueueAsLocalPlaylist } from '../../utils/queueReorder';
+import { canSaveQueueAsPlaylist } from '../../utils/queueReorder';
 import { buildQueueSearchIndex } from '../command-palette/queueSearchIndex';
 import { normalizeSearchText, splitWords } from '../command-palette/search/normalize';
 import { QUEUE_ISLAND_ROW_HEIGHT } from './queueDragGeometry';
@@ -66,7 +66,7 @@ const filterQueue = (searchTexts: readonly string[], query: string): number[] | 
     return matches;
 };
 
-export function WallToolsQueueIsland({ id, host, trailsPanel = false }: { id: string; host: WallToolsHost; trailsPanel?: boolean }) {
+export function WallToolsQueueIsland({ id, host, trailsPanel = false, onClosePanel }: { id: string; host: WallToolsHost; trailsPanel?: boolean; onClosePanel: () => void }) {
     const { t } = useTranslation();
     const playQueue = usePlaybackStore(state => state.playQueue);
     const currentSong = usePlaybackStore(state => state.currentSong);
@@ -81,7 +81,7 @@ export function WallToolsQueueIsland({ id, host, trailsPanel = false }: { id: st
         [currentSongKey, playQueue],
     );
     const canSave = useMemo(
-        () => !readOnly && canSaveQueueAsLocalPlaylist(currentSong, playQueue),
+        () => !readOnly && canSaveQueueAsPlaylist(currentSong, playQueue),
         [currentSong, playQueue, readOnly],
     );
 
@@ -364,6 +364,7 @@ export function WallToolsQueueIsland({ id, host, trailsPanel = false }: { id: st
                 announce={announce}
                 isDragging={isDragging}
                 search={search}
+                onOpenScratchpad={onClosePanel}
             />
             <div ref={frameRef} className={drag ? 'lattice-tools-island-list is-dragging' : 'lattice-tools-island-list'}>
                 {count === 0 ? (

@@ -1,4 +1,4 @@
-import { Captions, CloudRain, ListMusic, Sparkles, Store } from 'lucide-react';
+import { ListMusic, MessageSquareText, Puzzle, SlidersVertical, Sparkles, Store } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 
 // src/components/modal/newFeaturesRelease.ts
@@ -18,13 +18,14 @@ type NewFeaturesRelease = {
 
 // Defines the current release's cards; their localized text lives under i18nKey in every locale.
 export const NEW_FEATURES_RELEASE: NewFeaturesRelease = {
-    i18nKey: 'releaseNotes.v0_7_25',
-    majorUpdate: { codename: 'Rainy', servicePack: 1 },
+    i18nKey: 'releaseNotes.v0_8_2',
+    majorUpdate: { codename: 'Severance', servicePack: 2 },
     features: [
-        { id: 'nebbia', icon: CloudRain },
-        { id: 'machi', icon: Store },
-        { id: 'subtitleRows', icon: Captions },
-        { id: 'remoteQueue', icon: ListMusic },
+        { id: 'sourceMods', icon: Puzzle },
+        { id: 'modMarket', icon: Store },
+        { id: 'foliaPlaylists', icon: ListMusic },
+        { id: 'moments', icon: MessageSquareText },
+        { id: 'stemMixer', icon: SlidersVertical },
         { id: 'moreDetails', icon: Sparkles },
     ],
 };

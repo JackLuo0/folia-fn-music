@@ -149,6 +149,16 @@ const NONE: SongResult[] = [];
 // (The songs played lately are fewer as time goes by: `recentCount` tells that they are. The
 // listenings that count are fewer from one day to the next: `replayedOn` is the day they were read on.)
 const listed = new WeakMap<Play[], { recentCount: number; recent: SongResult[]; replayedOn?: number; replayed?: SongResult[]; records?: Play[] }>();
+/**
+ * The accounts of the online platform `providerId` that plays are kept under on this device (`''` for none signed
+ * in). Read from what is kept here only: the play history lists a platform it does not read the account of (a
+ * source used only for matching, Folium 2.0 plan §5.3) under each of them.
+ */
+export const keptPlayAccountsOf = (providerId: OnlineProviderId): string[] => {
+    const prefix = scopeOf(providerId, '');
+    return Object.keys(recall()).filter(key => key.startsWith(prefix)).map(key => key.slice(prefix.length));
+};
+
 // The plays of a scope that are still kept.
 const keptOf = (scope: string, now: number): Play[] | null => {
     const plays = recall()[scope];
@@ -221,6 +231,30 @@ export const recentPlayRecordsOf = (scope: PlayScope): readonly RecentPlay[] => 
     if (known.records?.length === recent.length) return known.records;
     listed.set(plays, { ...known, records: recent });
     return recent;
+};
+
+/**
+ * Forgets these songs (by playback key) in these scopes: the scratchpad's play history deletes
+ * them there. Their plays and listenings go with them, so they leave the explore page's sections of
+ * those accounts too. Says how many plays were forgotten; the watchers are told when there were any.
+ */
+export const forgetPlays = (scopes: readonly PlayScope[], songKeys: readonly string[]): number => {
+    const drop = new Set(songKeys);
+    const plays = recall();
+    let forgotten = 0;
+    for (const scope of new Set(scopes.map(keyOfScope))) {
+        const list = plays[scope];
+        if (!list) continue;
+        const kept = list.filter(play => !drop.has(getPlaybackSongKey(play.song)));
+        if (kept.length === list.length) continue;
+        forgotten += list.length - kept.length;
+        plays[scope] = kept;
+    }
+    if (forgotten > 0) {
+        store(plays);
+        for (const watcher of watchers) watcher();
+    }
+    return forgotten;
 };
 
 /**

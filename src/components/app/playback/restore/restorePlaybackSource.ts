@@ -25,17 +25,19 @@ import {
 import { getLocalCoverAssetUrl } from '../../../../services/localCoverAssetUrl';
 import { isPureMusicLyricText } from '../../../../utils/lyrics/pureMusic';
 import { migrateLyricDataRenderHints } from '../../../../utils/lyrics/renderHints';
+import { readCachedPlaybackLyrics } from '../../../../services/onlineMusic/cachedPlaybackLyrics';
 import { resolveLocalSongLyrics } from '../../../../utils/lyrics/localSongLyrics';
 import { loadOnlineLyricsState, resolveOnlineLyrics } from '../../../../utils/onlineLyricsState';
 import type { AudioQualityPreference, MediaId } from '../../../../types/onlineMusic';
 import { omni } from '../../../../services/onlineMusic/omni';
+import { itemTraits } from '../../../../services/onlineMusic/itemTraits';
 import { onlineFailureOf, type OnlineFailure } from '../../../../services/onlineMusic/failure/onlineFailureCase';
 import { getCachedSongCoverUrl, getSongCacheWithLegacyMigration } from '../../../../services/onlineMusic/resourceCache';
 import { getSongCoverUrl } from '../../../../services/onlineMusic/songMetadata';
 import { useOnlineProviderAccountStore } from '../../../../stores/useOnlineProviderAccountStore';
 import { setStatusMessage as setStatusMsg, useStatusMessageStore } from '../../../../stores/useStatusMessageStore';
-import { setActiveLocalLyricsSource, setAudioSrc, setCachedCoverUrl, setCurrentSong, usePlaybackStore } from '../../../../stores/usePlaybackStore';
-import { askedSongKeyRef, replaceShownSong } from '../currentSong';
+import { setActiveLocalLyricsSource, setAudioSrc, setCachedCoverUrl, setCurrentSong, setDuration, usePlaybackStore } from '../../../../stores/usePlaybackStore';
+import { askedSongKeyRef, keepSongsOfProvidersStanding, providerDropsSoFar, replaceShownSong } from '../currentSong';
 import { onlineFailureToast } from '../source/onlineFailureToast';
 import { loadLocalSongAudio, loadLocalSongHifiSource, loadNavidromeSongAudio, loadOnlineSongAudio } from '../source/songAudioSource';
 import { useLyricSettingsStore } from '../../../../stores/useLyricSettingsStore';
@@ -169,11 +171,14 @@ const restoreSourceForSong = async (
 ): Promise<RestorePlaybackSourceOutcome> => {
     let restoredSongKey = getPlaybackSongKey(song);
     const overtaken = () => !stillWanted() || askedSongKeyRef.current !== restoredSongKey;
+    // A sign-out of another platform while this restore waits takes that platform's songs out of the queue it
+    // writes and saves as well (as a play does, see keepSongsOfProvidersStanding): the store's queue lost them already.
+    const providerDropsAtStart = providerDropsSoFar();
     // The queue to write (`write`, null for nothing) and to save once the restored song is in it: `own`,
     // or after a whole-queue write since the caller started, the store's queue of now (see queueWritesAtStart).
     const queueAfterRestore = (restoredSong: SongResult, own: () => SongResult[]): { write: SongResult[] | null; save: SongResult[] } => {
         if (queueWritesAtStart === undefined || wholeQueueWritesSoFar() === queueWritesAtStart) {
-            const given = own();
+            const given = keepSongsOfProvidersStanding(own(), providerDropsAtStart);
             return { write: given, save: given };
         }
         const live = usePlaybackStore.getState().playQueue;
@@ -376,6 +381,25 @@ const restoreSourceForSong = async (
         });
     }
 
+    if (omni.canPlayExternally(song)) {
+        // A provider's own player has no track after a restart: the remembered song is shown as it
+        // was - paused, at its position - and the play path starts it when the listener asks. Its
+        // lyrics are still restored, so the screen is not empty. (A window rebuild is different: the
+        // player outlives the window, and the hand-off's restore takes the running track over after
+        // this returns; see useElectronWindowPlaybackHandoff.)
+        try {
+            const cachedLyrics = await getSongCacheWithLegacyMigration<LyricData>('lyric', song, migrateLyricDataRenderHints);
+            if (overtaken()) return 'stale';
+            if (song.durationMs > 0) setDuration(song.durationMs / 1000);
+            const restoredLyrics = resolveOnlineLyrics(onlineLyricsState, cachedLyrics);
+            if (restoredLyrics) setLyrics(restoredLyrics);
+        } catch (error) {
+            if (overtaken()) return 'stale';
+            console.warn('[restorePlaybackSourceForSong] Lyrics could not be restored for the external player', error);
+        }
+        return 'restored';
+    }
+
     if (!omni.canPlaySong(song)) {
         tellFailure(onlineFailureOf({ operation: 'audio', providerId: getOnlineProviderIdForSong(song) ?? undefined }, {}));
         return 'failed';
@@ -417,7 +441,7 @@ const restoreSourceForSong = async (
     // the session restore would take back the autoplay and the window hand-off would put the old
     // address back over the fresh one. A throw that comes after the listener moved on is stale.
     try {
-        const cachedLyrics = await getSongCacheWithLegacyMigration<LyricData>('lyric', song, migrateLyricDataRenderHints);
+        const cachedLyrics = await readCachedPlaybackLyrics(song);
         if (overtaken()) return 'stale';
         const restoredPreferredLyrics = resolveOnlineLyrics(onlineLyricsState, cachedLyrics);
         if (restoredPreferredLyrics) {
@@ -435,6 +459,8 @@ const restoreSourceForSong = async (
             return 'restored';
         }
 
+        // An item of a kind with no lyrics (plan §4.4) is not asked for any.
+        if (itemTraits(song).lyrics === 'none') return 'restored';
         const songProviderId = song.sourceRef?.kind === 'online' ? song.sourceRef.providerId : null;
         const effectiveUserId = songProviderId
             ? (useOnlineProviderAccountStore.getState().accounts[songProviderId]?.user?.id ?? userId)

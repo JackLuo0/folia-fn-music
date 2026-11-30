@@ -1,4 +1,4 @@
-import type { PersonalFmSelection } from '../../../types/personalFm';
+import type { PersonalFmLaunch } from '../../../types/personalFm';
 import type { LocalLibraryGroup } from '../../../types';
 import type { FnosGridViewCollectionType, NavidromeGridViewCollectionType } from '../collection/collection.contract';
 import type {
@@ -48,7 +48,7 @@ export const createLibraryHomeActions = (port: LibraryHomePort): LibraryHomeActi
         patch({ scan: progress?.active ? progress : null });
     };
 
-    const playPersonalFm = async (selection?: PersonalFmSelection, providerId?: string): Promise<LibraryHomeActionResult> => {
+    const playPersonalFm = async (selection?: PersonalFmLaunch, providerId?: string): Promise<LibraryHomeActionResult> => {
         try {
             const songs = await port.getPersonalFm(selection, providerId);
             if (songs.length > 0) port.playPersonalFm(songs[0], songs);
@@ -114,6 +114,10 @@ export const createLibraryHomeActions = (port: LibraryHomePort): LibraryHomeActi
             patch({ importingPlaylist: true });
             try {
                 const result = await port.importPlaylistFile(file);
+                if (result.reported) {
+                    if (result.playlistName) await port.refreshLocalSongs();
+                    return result.playlistName ? OK : FAILED;
+                }
                 if (!result.playlistName) {
                     port.notify({ kind: 'status', type: 'error', message: { key: 'localMusic.playlistImportNoMatches' } });
                     return FAILED;
@@ -136,7 +140,7 @@ export const createLibraryHomeActions = (port: LibraryHomePort): LibraryHomeActi
         playPersonalFm,
 
         openOnlineCard: async (card: LibraryHomeCard, providerId: string, open: LibraryHomeOpenCollection) => {
-            if (isPersonalFmCard(card)) return playPersonalFm((card.raw as { personalFm?: PersonalFmSelection } | undefined)?.personalFm, providerId);
+            if (isPersonalFmCard(card)) return playPersonalFm((card.raw as { personalFm?: PersonalFmLaunch } | undefined)?.personalFm, providerId);
             open(port.describeOnlineCollection(onlineCardCollection(card), providerId));
             return OK;
         },

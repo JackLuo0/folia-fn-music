@@ -34,6 +34,9 @@ const env = vi.hoisted(() => ({
     /** What the audio source answers for a song id; a plain http address when nothing is set. */
     audioResultFor: new Map<string, unknown>(),
     canPlay: true,
+    // The platform of the remembered song in the missing-platform case has registered again.
+    goneBack: false,
+    providerListeners: new Set<() => void>(),
     cachedLyrics: null as unknown,
     /** Told by every stub that a restore waits on, with the name of the wait. */
     reached: (_wait: string) => {},
@@ -142,7 +145,13 @@ vi.mock('@/utils/onlineLyricsState', () => ({
 }));
 vi.mock('@/services/onlineMusic/omni', () => ({
     omni: {
-        canPlaySong: () => env.canPlay,
+        // A song of a platform that is not registered cannot be played (as omni answers for it).
+        canPlaySong: (song: SongResult) => env.canPlay && song.sourceRef?.kind === 'online' && (song.sourceRef.providerId !== 'gone-source' || env.goneBack),
+        subscribeProviders: (listener: () => void) => {
+            env.providerListeners.add(listener);
+            return () => { env.providerListeners.delete(listener); };
+        },
+        canPlayExternally: () => false,
         getProviderLabel: (id: string) => id,
         getLyrics: async (song: { id: string }) => { env.note(`wait lyrics ${song.id}`); return { lyrics: null, isPureMusic: true }; },
     },
@@ -152,15 +161,19 @@ vi.mock('@/services/onlineMusic/resourceCache', () => ({
     getSongCacheWithLegacyMigration: async () => { env.reached('cached lyrics'); return env.cachedLyrics; },
 }));
 vi.mock('@/services/onlineMusic/songMetadata', () => ({ getSongCoverUrl: () => null }));
-vi.mock('@/services/prefetchService', () => ({ prefetchNearbySongs: vi.fn() }));
+// The two after it are what a sign-out does to the prefetch (dropProviderSongs); nothing is fetched here.
+vi.mock('@/services/prefetchService', () => ({ prefetchNearbySongs: vi.fn(), refreshPrefetchAfterQueueEdit: vi.fn(), clearPrefetchRuntime: vi.fn() }));
 
 const { restorePlaybackSourceForSong } = await import('@/components/app/playback/restore/restorePlaybackSource');
 const { createOnlineRecoveryController } = await import('@/components/app/playback/restore/createOnlineRecoveryController');
 const { useSessionRestoreController } = await import('@/components/app/playback/restore/useSessionRestoreController');
+const { isSongShownUnplayable, isSongSourceMissing, isSongUnavailable } = await import('@/services/onlineMusic/songAvailability');
 const { useElectronWindowPlaybackHandoff } = await import('@/components/app/playback/restore/useElectronWindowPlaybackHandoff');
 const { usePlaybackRuntimeRefs } = await import('@/components/app/playback/usePlaybackRuntimeRefs');
 const { usePlaybackStore } = await import('@/stores/usePlaybackStore');
+const { usePersonalFmModeStore } = await import('@/stores/usePersonalFmModeStore');
 const { askedSongKeyRef, askForSong, dropPlaysInFlight, makeSongCurrent, startRestore } = await import('@/components/app/playback/currentSong');
+const { dropProviderSongs } = await import('@/library/app/createLibraryAccountPort');
 const { useStatusMessageStore } = await import('@/stores/useStatusMessageStore');
 const { useAudioSettingsStore } = await import('@/stores/useAudioSettingsStore');
 const { useHifiSettingsStore } = await import('@/stores/useHifiSettingsStore');
@@ -177,6 +190,10 @@ const { readFoliumQueueVersion, resetFoliumQueueVersionForTest } = await import(
 const { resolveFoliumQueueKind } = await import('@/mods/runtime/hostQueue');
 const { toFoliumSong } = await import('@/mods/folium/dto');
 const { onlineFailureOf } = await import('@/services/onlineMusic/failure/onlineFailureCase');
+// The songs here are of a platform the host has registered (omni itself is a stand-in above). It was Bodian's static
+// registration until Bodian became a source mod (Folium 2.0 S5); a stand-in of the same id keeps the source there.
+const { registerOnlineMusicProvider: registerStandIn } = await import('@/services/onlineMusic/providerRegistry');
+registerStandIn({ id: 'bodian', displayName: 'Bodian', capabilities: {} as never, normalizeSong: (song: unknown) => song as never });
 const unavailable = (caseId: OnlineFailureCaseId = 'no-audio') => ({
     kind: 'unavailable', failure: onlineFailureOf({ operation: 'audio', providerId: 'bodian' }, { detail: { case: caseId } }),
 });
@@ -410,7 +427,7 @@ describe('restoring the last session and the current song', () => {
             persistLastPlaybackCache: vi.fn(async () => undefined),
             clearPersistedStagePlaybackCache: vi.fn(async () => undefined),
             loadLocalSongs: vi.fn(async () => undefined),
-            loadLocalPlaylists: vi.fn(async () => undefined),
+            loadFoliaPlaylists: vi.fn(async () => undefined),
             shouldAutoPlayRef: refs.shouldAutoPlay,
         } as never);
         vi.spyOn(console, 'log').mockImplementation(() => {});
@@ -481,6 +498,58 @@ describe('restoring the last session and the current song', () => {
         expect(refs.shouldAutoPlay.current).toBe(true);
         expect(prefetchNearbySongs).not.toHaveBeenCalled();
         expect(useStatusMessageStore.getState().message).toBeNull();
+    });
+
+    // Folium 2.0 方案 §2 第 3 条、§7 第二行：音源不在的歌留在队列里（标为不可播），不滤掉，下一次存队列也就不会丢它。
+    it('keeps a song whose platform is missing in the restored queue', async () => {
+        const { refs, setLyrics } = watchWithRefs();
+        const goneSong: SongResult = { ...onlineSong, id: 'g1', name: 'G', sourceRef: { kind: 'online', providerId: 'gone-source', mediaId: 'g1' } };
+        const restore = restoreLastSession(refs, setLyrics);
+        env.cache.set('last_queue', [onlineSong, goneSong, otherSong]);
+
+        restore();
+        await settle();
+
+        expect(usePlaybackStore.getState().playQueue.map(song => song.id)).toEqual(['x1', 'g1', 'y1']);
+        expect(isSongSourceMissing(goneSong)).toBe(true);
+        expect(isSongShownUnplayable(goneSong)).toBe(true);
+        expect(isSongUnavailable(goneSong)).toBe(false);
+        expect(refs.currentSongRef.current).toBe('online:bodian:x1');
+    });
+
+    // 审查第 3 条：上次在放的那首自己的音源不在时，会话照样恢复（停着、不取音频），队列不丢。
+    it('restores the session around a remembered song whose platform is missing, paused and without fetching its audio', async () => {
+        const { refs, watch, setLyrics } = watchWithRefs();
+        useAudioSettingsStore.setState({ autoPlayOnLaunch: true });
+        const goneSong: SongResult = { ...onlineSong, id: 'g1', name: 'G', sourceRef: { kind: 'online', providerId: 'gone-source', mediaId: 'g1' } };
+        const restore = restoreLastSession(refs, setLyrics);
+        env.cache.set('last_song', goneSong);
+        env.cache.set('last_queue', [onlineSong, goneSong, otherSong]);
+        vi.spyOn(console, 'info').mockImplementation(() => {});
+
+        restore();
+        await settle();
+
+        expect(refs.currentSongRef.current).toBe('online:gone-source:g1');
+        expect(usePlaybackStore.getState().playQueue.map(song => song.id)).toEqual(['x1', 'g1', 'y1']);
+        expect(watch.take().some(line => line.includes('wait audio source'))).toBe(false);
+        expect(usePlaybackStore.getState().audioSrc).toBeNull();
+        expect(refs.shouldAutoPlay.current).toBe(false);
+
+        // 第二轮审查：音源回来后补一次完整的来源恢复（地址、歌词、主题），仍然停着。
+        const { registerOnlineMusicProvider, unregisterOnlineMusicProvider } = await import('@/services/onlineMusic/providerRegistry');
+        registerOnlineMusicProvider({ id: 'gone-source', displayName: 'Gone', capabilities: {} as never, normalizeSong: () => goneSong as never });
+        env.goneBack = true;
+        try {
+            env.providerListeners.forEach(listener => listener());
+            await settle();
+            expect(watch.take().some(line => line.includes('wait audio source g1'))).toBe(true);
+            expect(env.providerListeners.size).toBe(0);
+            expect(refs.shouldAutoPlay.current).toBe(false);
+        } finally {
+            unregisterOnlineMusicProvider('gone-source');
+            env.goneBack = false;
+        }
     });
 
     it('makes the remembered song current, so the online recovery takes a fresh address for it', async () => {
@@ -1104,7 +1173,7 @@ describe('a whole-queue write while the last session is read', () => {
             persistLastPlaybackCache,
             clearPersistedStagePlaybackCache: vi.fn(async () => undefined),
             loadLocalSongs: vi.fn(async () => undefined),
-            loadLocalPlaylists: vi.fn(async () => undefined),
+            loadFoliaPlaylists: vi.fn(async () => undefined),
             shouldAutoPlayRef: refs.shouldAutoPlay,
         } as never);
         vi.spyOn(console, 'log').mockImplementation(() => {});
@@ -1137,6 +1206,15 @@ describe('a whole-queue write while the last session is read', () => {
         expect(persistLastPlaybackCache.mock.calls.every(([, queue]) => queue === modQueue)).toBe(true);
     });
 
+    it('restores the FM queue at the default station mode after a mod replacement is undone', () => {
+        replacePlayQueue([onlineSong, otherSong], true);
+        usePersonalFmModeStore.setState({ stations: { bodian: { id: 'radio', selection: { mode: 'FAMILIAR', scene: null } } } });
+        replaceAsAMod([otherSong], []);
+        expect(undoFoliumQueueReplace()).toBe(true);
+        expect(usePlaybackStore.getState().isFmMode).toBe(true);
+        expect(usePersonalFmModeStore.getState().stations.bodian).toEqual({ id: 'radio', selection: { mode: 'DEFAULT', scene: null } });
+    });
+
     it('the undo of the replacement puts back the remembered queue, not the empty one of launch, and saves it', async () => {
         const saved: SongResult[][] = [];
         await restoreWithReplacement(onlineSong, [onlineSong, otherSong], [], () => replaceAsAMod([otherSong], saved));
@@ -1161,7 +1239,7 @@ describe('a whole-queue write while the last session is read', () => {
             persistLastPlaybackCache: vi.fn(async () => undefined),
             clearPersistedStagePlaybackCache: vi.fn(async () => undefined),
             loadLocalSongs: vi.fn(async () => undefined),
-            loadLocalPlaylists: vi.fn(async () => undefined),
+            loadFoliaPlaylists: vi.fn(async () => undefined),
             shouldAutoPlayRef: refs.shouldAutoPlay,
         } as never);
         vi.spyOn(console, 'log').mockImplementation(() => {});
@@ -1190,7 +1268,7 @@ describe('a whole-queue write while the last session is read', () => {
             persistLastPlaybackCache: vi.fn(async () => undefined),
             clearPersistedStagePlaybackCache: vi.fn(async () => undefined),
             loadLocalSongs: vi.fn(async () => undefined),
-            loadLocalPlaylists: vi.fn(async () => undefined),
+            loadFoliaPlaylists: vi.fn(async () => undefined),
             shouldAutoPlayRef: refs.shouldAutoPlay,
         } as never);
         vi.spyOn(console, 'log').mockImplementation(() => {});
@@ -1198,6 +1276,95 @@ describe('a whole-queue write while the last session is read', () => {
         await settle();
 
         expect(usePlaybackStore.getState().playQueue.map(song => song.id)).toEqual(['x1', 'y1']);
+    });
+});
+
+// A sign-out of a platform while the last session is restored (the real one, library/app/createLibraryAccountPort's
+// dropProviderSongs: it drops that platform's plays and takes its songs out of the store's queue). Its songs are not
+// restored, not put in the queue and not fetched around; the remembered song one of them, nothing is restored.
+describe('a sign-out of a platform while the last session is restored', () => {
+    const qqSong: SongResult = { ...onlineSong, id: 'q1', name: 'Q', sourceRef: { kind: 'online', providerId: 'qq', mediaId: 'q1' } };
+    const host = {
+        automixRef: { current: null }, audioRef: { current: null }, shouldAutoPlay: { current: false },
+        setLyrics: () => {}, setIsLyricsLoading: () => {},
+    } as unknown as Parameters<typeof dropProviderSongs>[0];
+    const queued = () => usePlaybackStore.getState().playQueue.map(song => song.id);
+    /** Restores `song` and `queue` from the cache; `providerId` is signed out of when the restore first reaches `wait`. */
+    const restoreWhileSigningOut = async (song: SongResult, queue: SongResult[], wait: string, providerId: 'bodian' | 'qq') => {
+        const { refs, setLyrics } = watchWithRefs();
+        env.cache.set('last_song', song);
+        env.cache.set('last_queue', queue);
+        env.reached = reached => {
+            if (reached !== wait) return;
+            env.reached = () => {};
+            dropProviderSongs(host, providerId);
+        };
+        // The App's save is a wait of the restore too (the rebuilt local snapshot is saved before the song is current).
+        const persistLastPlaybackCache = vi.fn(async (_song: SongResult | null, _queue: SongResult[]) => { env.reached('persist'); });
+        useSessionRestoreController({
+            blobUrlRef: refs.blobUrlRef,
+            currentOnlineAudioUrlFetchedAtRef: refs.currentOnlineAudioUrlFetchedAtRef,
+            setLyrics,
+            restoreCachedThemeForSong: vi.fn(async () => 'none'),
+            persistLastPlaybackCache,
+            clearPersistedStagePlaybackCache: vi.fn(async () => undefined),
+            loadLocalSongs: vi.fn(async () => undefined),
+            loadFoliaPlaylists: vi.fn(async () => undefined),
+            shouldAutoPlayRef: refs.shouldAutoPlay,
+        } as never);
+        vi.spyOn(console, 'log').mockImplementation(() => {});
+        vi.spyOn(console, 'info').mockImplementation(() => {});
+        effectNaming('last_song')();
+        await settle();
+        return { refs, persistLastPlaybackCache };
+    };
+    const savedNames = (persistLastPlaybackCache: ReturnType<typeof vi.fn<(song: SongResult | null, queue: SongResult[]) => Promise<void>>>) => (
+        persistLastPlaybackCache.mock.calls.map(([, queue]) => queue.map(song => song.name))
+    );
+
+    it('of the remembered song\'s platform while the session is read: nothing is restored', async () => {
+        const { refs } = await restoreWhileSigningOut(onlineSong, [onlineSong, qqSong], 'cache last_queue', 'bodian');
+
+        expect(refs.currentSongRef.current).toBeNull();
+        expect(usePlaybackStore.getState().currentSong).toBeNull();
+        expect(usePlaybackStore.getState().audioSrc).toBeNull();
+        expect(queued()).toEqual([]);
+        expect(prefetchNearbySongs).not.toHaveBeenCalled();
+        expect(env.released).toEqual(['nothing to restore']);
+    });
+
+    it('of another platform while the session is read: its songs are not put in the queue', async () => {
+        const { refs } = await restoreWhileSigningOut(onlineSong, [onlineSong, qqSong, otherSong], 'cache last_queue', 'qq');
+
+        expect(refs.currentSongRef.current).toBe('online:bodian:x1');
+        expect(queued()).toEqual(['x1', 'y1']);
+        expect(prefetchNearbySongs).toHaveBeenCalledWith(expect.objectContaining({ id: 'x1' }), usePlaybackStore.getState().playQueue, 'high', undefined);
+    });
+
+    it('of another platform while the library is read for a local snapshot: neither the queue nor what is saved holds its songs', async () => {
+        const { persistLastPlaybackCache } = await restoreWhileSigningOut(localSong, [localSong, qqSong], 'library', 'qq');
+
+        expect(usePlaybackStore.getState().currentSong).toMatchObject({ name: 'L' });
+        // The rebuilt local song has the library's id, not the remembered one's: compared by name.
+        expect(usePlaybackStore.getState().playQueue.map(song => song.name)).toEqual(['L']);
+        // Saved once rebuilt, and again once restored.
+        expect(savedNames(persistLastPlaybackCache)).toEqual([['L'], ['L']]);
+    });
+
+    it('of another platform while the rebuilt local snapshot is saved: the queue, and what is saved next, are without its songs', async () => {
+        const { persistLastPlaybackCache } = await restoreWhileSigningOut(localSong, [localSong, qqSong], 'persist', 'qq');
+
+        expect(usePlaybackStore.getState().currentSong).toMatchObject({ name: 'L' });
+        expect(usePlaybackStore.getState().playQueue.map(song => song.name)).toEqual(['L']);
+        // The save the sign-out came during still holds them; the one made once restored does not.
+        expect(savedNames(persistLastPlaybackCache)).toEqual([['L', 'Q'], ['L']]);
+    });
+
+    it('of another platform while the remembered song\'s address is fetched: the prefetch goes around the queue without its songs', async () => {
+        await restoreWhileSigningOut(onlineSong, [onlineSong, qqSong, otherSong], 'wait audio source x1', 'qq');
+
+        expect(queued()).toEqual(['x1', 'y1']);
+        expect(vi.mocked(prefetchNearbySongs).mock.calls.map(([, queue]) => queue.map(song => song.id))).toEqual([['x1', 'y1']]);
     });
 });
 
@@ -1477,7 +1644,7 @@ describe('a new window with nothing to restore stops what an earlier window left
                 persistLastPlaybackCache: vi.fn(async () => undefined),
                 clearPersistedStagePlaybackCache: vi.fn(async () => undefined),
                 loadLocalSongs: vi.fn(async () => undefined),
-                loadLocalPlaylists: vi.fn(async () => undefined),
+                loadFoliaPlaylists: vi.fn(async () => undefined),
                 shouldAutoPlayRef: refs.shouldAutoPlay,
             } as never);
             vi.spyOn(console, 'log').mockImplementation(() => {});

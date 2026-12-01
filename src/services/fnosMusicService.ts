@@ -10,6 +10,7 @@ import type {
     FnosTrack,
     FnosUser,
 } from '../types/fnos';
+import { notifyFnosDataChanged } from './fnosDataBus';
 
 // src/services/fnosMusicService.ts
 // The fnOS (飞牛) music integration's service layer. All JSON traffic to the NAS gateway goes
@@ -222,6 +223,8 @@ export const fnosApi = {
     setFavorite: async (trackGUID: string, favorite: boolean): Promise<boolean> => {
         try {
             await call(favorite ? 'favorite-create' : 'favorite-delete', { trackGUID });
+            // 收藏已在 NAS 上变更：广播给另一套接入（fnmusic）与首页资源，两处实时体现。
+            notifyFnosDataChanged('favorite');
             return true;
         } catch {
             return false;

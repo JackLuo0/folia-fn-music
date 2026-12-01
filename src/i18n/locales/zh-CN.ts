@@ -5762,6 +5762,7 @@ export default {
     "allTracks": "全部歌曲",
     "allTracksHint": "打开整个曲库的平铺网格",
     "allTracksDesc": "不按风格筛选，整个曲库",
+    "accountMismatch": "只能连接同一台 NAS 的同一个账号：请填写与设置页飞牛连接一致的地址和账号",
   },
   "hifi": {
     "settings": {

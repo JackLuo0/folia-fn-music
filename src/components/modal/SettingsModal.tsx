@@ -8,6 +8,7 @@ import { clearBalanceRuntime } from '../../services/volumeBalance/balanceRecords
 import { DualTheme, StageStatus, StageSource, Theme, ThemeMode, type NowPlayingConnectionStatus, type ReplayGainMode } from '../../types';
 import { getNavidromeConfig, saveNavidromeConfig, clearNavidromeConfig, hashPassword, navidromeApi, setNavidromeEnabled, getCachedNavidromeServerProfile, refreshNavidromeServerProfile, getNavidromeConfigOrigin, dismissNavidromeServerPreset } from '../../services/navidromeService';
 import { connectFnos, clearFnosConfig, getFnosConfig, isFnosBridgeAvailable, isFnosEnabled, setFnosEnabled, FnosConnectError } from '../../services/fnosMusicService';
+import { notifyFnosDataChanged } from '../../services/fnosDataBus';
 import { fetchNavidromeServerPreset, markNavidromeConfigAsPresetIfMatching, restoreNavidromeServerPreset } from '../../services/navidromeServerPreset';
 import { NavidromeConfig, NavidromeServerProfile } from '../../types/navidrome';
 import VisPlayground from '../visualizer/window/VisPlayground';
@@ -854,6 +855,8 @@ const SettingsModal: React.FC<SettingsModalProps> = ({
             setFnosTestStatus('success');
             setFnosEnabledState(true);
             setFnosEnabled(true);
+            // 自有桥的权威账号已确定：通知另一套接入（fnmusic）刷新预填与数据。
+            notifyFnosDataChanged('library');
         } catch (error) {
             console.warn('[Settings] fnOS connection failed:', error);
             setFnosProfile(null);
@@ -867,7 +870,7 @@ const SettingsModal: React.FC<SettingsModalProps> = ({
     };
 
     const handleClearFnos = () => {
-        void clearFnosConfig();
+        void clearFnosConfig().finally(() => notifyFnosDataChanged('library'));
         setFnosUrl('');
         setFnosUsername('');
         setFnosPassword('');

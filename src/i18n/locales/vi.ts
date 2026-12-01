@@ -5764,6 +5764,7 @@ export default {
     "allTracks": "Tất cả bài hát",
     "allTracksHint": "Mở toàn bộ thư viện dưới dạng lưới phẳng",
     "allTracksDesc": "Toàn bộ thư viện, không lọc theo thể loại",
+    "accountMismatch": "Chỉ có thể kết nối cùng một NAS với cùng một tài khoản như mục fnOS trong Cài đặt",
   },
   "hifi": {
     "settings": {

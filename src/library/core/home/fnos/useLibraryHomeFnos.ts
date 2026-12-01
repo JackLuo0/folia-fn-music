@@ -16,6 +16,7 @@ import {
 import { useFnosHomeSectionStore } from './useFnosHomeSectionStore';
 import { fnosMediaConfig, getFnosCoverUrl } from '../../../../services/fnosMusicService';
 import { useFnosMatchedCovers, getFnosMatchedCover } from '../../../../services/fnosMatchedCovers';
+import { subscribeFnosDataChanged } from '../../../../services/fnosDataBus';
 
 // src/library/core/home/fnos/useLibraryHomeFnos.ts
 // 飞牛页签的模型，照 useLibraryHomeNavidrome：概览资源（首页宿主持有的 core/home/fnos/fnosHomeLibrary，
@@ -82,6 +83,11 @@ export const useLibraryHomeFnos = (resource: LibraryFnosHomeResource): LibraryHo
     })), [section, t]);
 
     const refresh = useCallback(() => resource.load(), [resource]);
+
+    // 两套接入同源：另一套（fnmusic）改了收藏/歌单后广播，这里刷新概览，做到一处操作另一处实时体现。
+    useEffect(() => subscribeFnosDataChanged(kind => {
+        if (kind === 'favorite' || kind === 'library') void resource.load();
+    }), [resource]);
 
     return {
         config,

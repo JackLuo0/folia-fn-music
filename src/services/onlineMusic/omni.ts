@@ -89,6 +89,7 @@ import { errorFields, errorMessage } from '../../utils/errorText';
 import { keptAfterRead } from './account/keptAfterRead';
 import type { AccountRead } from './account/keptAfterRead';
 import { createLikedChecks } from './account/likedChecks';
+import { notifyFnosDataChanged, subscribeFnosDataChanged } from '../fnosDataBus';
 import type { SongInPlay } from './account/likedChecks';
 import { createAccountMoments } from './account/readMoments';
 import type { AccountMoment } from './account/readMoments';
@@ -475,6 +476,8 @@ const sendSongLike = async (
         likedSongIds: liked ? [...likedSongIds, source.mediaId] : likedSongIds,
     });
     await persistProviderLikedSongIds(source.providerId);
+    // 飞牛两套接入同源：fnmusic 的红心已在 NAS 上变更，通知自有桥与首页资源刷新，做到一处操作另一处实时体现。
+    if (source.providerId === 'fnmusic') notifyFnosDataChanged('favorite');
 };
 
 /** A read of an account's liked songs under way: the account's read, a moment's, or the liked list's own (`beginLikedListRead`). */
@@ -1893,3 +1896,12 @@ export const omni = {
 };
 
 export type OmniService = typeof omni;
+
+// 飞牛两套接入同源：自有桥改过收藏（fnosDataBus 广播）后，让 fnmusic 的账号缓存重读红心，
+// 做到「一处操作、另一处实时体现」。fnmusic 未登录时什么都不做。
+subscribeFnosDataChanged(kind => {
+    if (kind !== 'favorite') return;
+    const account = useOnlineProviderAccountStore.getState().accounts.fnmusic;
+    if (!account?.user?.id) return;
+    void omni.readAccount('fnmusic', 'sync').catch(() => undefined);
+});

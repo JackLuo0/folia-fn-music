@@ -4,6 +4,7 @@ import { OnlineProviderError } from '../../../types/onlineMusic';
 import type { OnlineProviderId } from '../../../types/onlineMusic';
 import type { LibraryLoginCompletion } from '../../../library/core/account/account.contract';
 import { omni } from '../../../services/onlineMusic/omni';
+import { getFnosAccount, fnosAccountMatches } from '../../../services/fnosSourceLink';
 import { Button } from '../../modal/settings/kit/Button';
 import { TextField } from '../../modal/settings/kit/TextField';
 
@@ -18,7 +19,14 @@ export const FormLogin: React.FC<{
 }> = ({ providerId, onSubmitForm }) => {
     const { t } = useTranslation();
     const form = omni.getLoginForm(providerId);
-    const [values, setValues] = useState<Record<string, string>>({});
+    // 飞牛音源（fnmusic）与自有 fnOS 桥同源：地址与账号预填自有桥的权威配置，用户只需补密码。
+    const [values, setValues] = useState<Record<string, string>>((): Record<string, string> => {
+        if (providerId === 'fnmusic') {
+            const account = getFnosAccount();
+            if (account) return { base: account.serverUrl, username: account.username };
+        }
+        return {};
+    });
     const [busy, setBusy] = useState(false);
     const [errorKey, setErrorKey] = useState<string | null>(null);
     // 提交是异步的：提交期间换了平台、关了窗，组件卸载，晚到的回调不再执行（否则会关掉别人的窗口）。
@@ -35,6 +43,11 @@ export const FormLogin: React.FC<{
 
     const submit = async () => {
         if (!canSubmit) return;
+        // 两套飞牛必须连同一台 NAS、同一个账号：与自有桥的权威配置不一致时拒绝，否则「同源」会变成两份数据。
+        if (providerId === 'fnmusic' && !fnosAccountMatches(values.base ?? '', values.username ?? '')) {
+            setErrorKey('fnos.accountMismatch');
+            return;
+        }
         setBusy(true);
         setErrorKey(null);
         try {

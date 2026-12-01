@@ -5764,6 +5764,7 @@ export default {
     "allTracks": "All songs",
     "allTracksHint": "Open the whole library as a flat grid",
     "allTracksDesc": "The whole library, not filtered by genre",
+    "accountMismatch": "Connect the same NAS and account as the fnOS connection in Settings",
   },
   "hifi": {
     "settings": {

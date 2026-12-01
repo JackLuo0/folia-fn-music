@@ -6,6 +6,7 @@ import { resolveActiveProviderId } from '../../../library/core/account/accountRu
 import { omni } from '../../../services/onlineMusic/omni';
 import { getNavidromeConfig } from '../../../services/navidromeService';
 import { isFnosEnabled, subscribeFnosEnabled } from '../../../services/fnosMusicService';
+import { isFnmusicEnabled, subscribeFnmusicEnabled } from '../../../services/fnosSourceLink';
 import { useOnlineProviderAccountStore } from '../../../stores/useOnlineProviderAccountStore';
 import { useLibraryStore } from '../../../stores/useLibraryStore';
 import { getSourceDeclaration } from '../../../services/onlineMusic/sourceDeclarations';
@@ -90,12 +91,17 @@ export const useSearchSources = (hasLocalSongs: boolean): { sources: SearchSourc
     const navidromeEnabled = useLibraryStore(state => state.navidromeEnabled);
     // 飞牛音乐的连接开关存在服务层的外部 store 里，与首页页签用的是同一个。
     const fnosEnabled = useSyncExternalStore(subscribeFnosEnabled, isFnosEnabled);
+    // fnmusic 音源模组的启停开关（配置键）：关掉后搜索页不再列它，自有桥的 fnos 来源不受影响。
+    const fnmusicEnabled = useSyncExternalStore(subscribeFnmusicEnabled, isFnmusicEnabled);
     const registryVersion = useSyncExternalStore(subscribeProviders, getProviderRegistryVersion);
     // Read on every render: saving or clearing the server settings writes no store, so nothing would tell a memo.
     const navidromeReady = isNavidromeReady(navidromeEnabled);
 
     return useMemo(() => {
-        const providers = omni.getProviderSummaries();
+        // fnmusic 关掉时先把它从摘要里去掉：来源页签、当前平台回落都按剩下的算。
+        const providers = fnmusicEnabled
+            ? omni.getProviderSummaries()
+            : omni.getProviderSummaries().filter(provider => provider.providerId !== 'fnmusic');
         const activeProviderId = resolveActiveProviderId(providers, storedProviderId);
         return {
             activeProviderId,
@@ -110,5 +116,5 @@ export const useSearchSources = (hasLocalSongs: boolean): { sources: SearchSourc
         };
     // signIns 与 registryVersion 只为在它们变了时重读摘要。
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [signIns, hasLocalSongs, navidromeReady, fnosEnabled, registryVersion, storedProviderId]);
+    }, [signIns, hasLocalSongs, navidromeReady, fnosEnabled, fnmusicEnabled, registryVersion, storedProviderId]);
 };

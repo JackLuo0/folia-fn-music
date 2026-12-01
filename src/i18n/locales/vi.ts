@@ -58,6 +58,9 @@ export default {
     "navidromeLabel": "Navidrome",
     "navidromeHint": "Máy chủ nhạc do bạn tự dựng, không phải mod nguồn. Hãy kết nối trong Cài đặt → Kết nối & Tích hợp.",
     "navidromeButton": "Kết nối",
+    "fnosLabel": "Nhạc fnOS (kết nối trực tiếp)",
+    "fnosHint": "Thư viện nhạc trên NAS của bạn, truy cập qua gateway, không phải mod nguồn. Nhập địa chỉ và tài khoản trong Cài đặt → Kết nối & Tích hợp.",
+    "fnosButton": "Kết nối",
     "openFromLyrics": "Mở trong Nguồn",
     "errors": {
       "source-cannot-match-only": "Nguồn này không thể chỉ dùng để khớp",

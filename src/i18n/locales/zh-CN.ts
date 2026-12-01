@@ -58,6 +58,9 @@ export default {
     "navidromeLabel": "Navidrome",
     "navidromeHint": "自建的音乐服务器，不是音源模组，在「设置 → 连接与集成」里连接。",
     "navidromeButton": "去连接",
+    "fnosLabel": "飞牛音乐（fnOS 直连）",
+    "fnosHint": "自己 NAS 上的音乐库，走网关直连，不是音源模组；在「设置 → 连接与集成」里填地址和账号。",
+    "fnosButton": "去连接",
     "openFromLyrics": "去「音源」里打开",
     "errors": {
       "source-cannot-match-only": "这个音源不能只用于匹配",

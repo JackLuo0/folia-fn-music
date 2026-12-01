@@ -58,6 +58,9 @@ export default {
     "navidromeLabel": "Navidrome",
     "navidromeHint": "A music server you run yourself, not a source mod. Connect it in Settings → Connections.",
     "navidromeButton": "Connect",
+    "fnosLabel": "fnOS Music (direct)",
+    "fnosHint": "The music library on your own NAS, reached through its gateway, not a source mod. Enter the address and account in Settings → Connections.",
+    "fnosButton": "Connect",
     "openFromLyrics": "Open it in Sources",
     "errors": {
       "source-cannot-match-only": "This source cannot be used only for matching",

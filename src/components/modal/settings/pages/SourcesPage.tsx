@@ -34,6 +34,7 @@ const O = {
     installZip: option(INSTALL, 'sourceInstallZip', 'sourcesSettings.installZipLabel'),
     install: option(INSTALL, 'sourceInstallMod', 'sourcesSettings.installLabel'),
     navidrome: option(OTHER, 'sourceNavidrome', 'sourcesSettings.navidromeLabel'),
+    fnos: option(OTHER, 'sourceFnos', 'sourcesSettings.fnosLabel'),
 };
 
 export const OPTIONS: SettingsOptionDef[] = Object.values(O);
@@ -188,6 +189,12 @@ const SourcesPage: React.FC = () => {
                     <Row option={O.navidrome} hint={t('sourcesSettings.navidromeHint')}>
                         <Button onClick={() => openSettings('options', settingsAnchorSubview('navidrome'), null, 'navidrome')}>
                             {t('sourcesSettings.navidromeButton')}
+                        </Button>
+                    </Row>
+                    {/* 飞牛（fnOS）：本 fork 的自建库直连，同样不是音源模组，连接在「连接与集成」里。 */}
+                    <Row option={O.fnos} hint={t('sourcesSettings.fnosHint')}>
+                        <Button onClick={() => openSettings('options', settingsAnchorSubview('fnos'), null, 'fnos')}>
+                            {t('sourcesSettings.fnosButton')}
                         </Button>
                     </Row>
                 </Group>

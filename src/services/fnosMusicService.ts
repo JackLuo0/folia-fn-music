@@ -169,10 +169,27 @@ export const clearFnosConfig = async (): Promise<void> => {
 /** Ensures the bridge holds a live session, silently re-logging-in from the saved hash on expiry. */
 const ensureSession = async (): Promise<FnosConfig | null> => {
     const config = readConfig();
-    if (!config) return null;
-    const status = await bridgeRequest<{ connected: boolean }>('status');
-    if (resultIndicatesConnected(status)) return config;
-    if (await loginWithSavedConfig(config)) return config;
+    const status = await bridgeRequest<{
+        connected: boolean;
+        borrowed?: boolean;
+        serverUrl?: string | null;
+        username?: string | null;
+    }>('status');
+    if (config) {
+        if (resultIndicatesConnected(status)) return config;
+        if (await loginWithSavedConfig(config)) return config;
+        return null;
+    }
+    // 没有自己的连接：桥可能借用了 fnmusic 音源模组的登录（同一台 NAS、同一个账号）。
+    // 这时也要放行，自建库的页签（全部歌曲 / 歌手 / 风格 / 最近播放）才用得上。
+    if (status.ok && status.data?.connected && status.data.serverUrl) {
+        return {
+            serverUrl: status.data.serverUrl,
+            username: status.data.username || '',
+            passwordHash: '',
+            token: '',
+        };
+    }
     return null;
 };
 

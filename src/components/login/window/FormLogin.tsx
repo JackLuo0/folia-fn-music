@@ -4,7 +4,7 @@ import { OnlineProviderError } from '../../../types/onlineMusic';
 import type { OnlineProviderId } from '../../../types/onlineMusic';
 import type { LibraryLoginCompletion } from '../../../library/core/account/account.contract';
 import { omni } from '../../../services/onlineMusic/omni';
-import { getFnosAccount, fnosAccountMatches } from '../../../services/fnosSourceLink';
+import { getFnosAccount, fnosAccountMatches, activateFnosForBorrowedSession } from '../../../services/fnosSourceLink';
 import { Button } from '../../modal/settings/kit/Button';
 import { TextField } from '../../modal/settings/kit/TextField';
 
@@ -58,6 +58,8 @@ export const FormLogin: React.FC<{
                 setErrorKey('login.formLoggedInRefreshFailed');
                 return;
             }
+            // 登录成功：让飞牛（自建库）页签也出现——桥会借用这次登录，用户不必再连一次。
+            if (providerId === 'fnmusic') activateFnosForBorrowedSession();
             // completed / activation-declined：controller 已报完成，登录窗口按结局放动画/关窗。
         } catch (caught) {
             console.warn('[FormLogin] login failed:', caught);

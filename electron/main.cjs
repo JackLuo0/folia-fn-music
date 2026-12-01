@@ -389,11 +389,31 @@ const fnosProxyReady = () => {
   }
   return fnosProxyReadyPromise;
 };
+// The fnmusic source mod (upstream 0.8.2) keeps its sign-in in this same config store, sealed with
+// safeStorage. When the fnOS integration has no connection of its own, its bridge borrows that
+// sign-in: one NAS, one account, so the self-hosted library pages (all songs, artists, genres,
+// recently played) work from a fnmusic sign-in alone.
+const readFnmusicSession = () => {
+  try {
+    const encoded = store.get('fnmusic-config');
+    if (!encoded) return null;
+    if (typeof safeStorage.isEncryptionAvailable !== 'function' || !safeStorage.isEncryptionAvailable()) return null;
+    if (typeof safeStorage.getSelectedStorageBackend === 'function'
+      && safeStorage.getSelectedStorageBackend() === 'basic_text') return null;
+    const config = JSON.parse(safeStorage.decryptString(Buffer.from(String(encoded), 'base64')));
+    if (!config || !config.base || !config.token) return null;
+    return { serverUrl: config.base, token: config.token, username: config.username || '' };
+  } catch (error) {
+    console.warn('[fnos-bridge] fnmusic sign-in unreadable:', error && error.message);
+    return null;
+  }
+};
 const fnosApiBridge = createFnosApiBridge({
   fetch: async (url, options) => {
     await fnosProxyReady();
     return electronNet.fetch(url, { ...options, partition: 'fnos-bridge' });
   },
+  borrowSession: readFnmusicSession,
 });
 // AI API keys are sealed with safeStorage instead of sitting in config.json as plaintext, and never
 // leave the main process: the renderer only sees AI_API_KEYS_CONFIGURED (#586).

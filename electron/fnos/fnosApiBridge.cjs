@@ -75,10 +75,37 @@ const buildAuthxHeader = (pathname, method, { params, body }) => {
   return `nonce=${nonce}&timestamp=${timestamp}&sign=${sign}`;
 };
 
-function createFnosApiBridge({ fetch = (url, options) => require('electron').net.fetch(url, options) } = {}) {
+function createFnosApiBridge({ fetch = (url, options) => require('electron').net.fetch(url, options), borrowSession = null } = {}) {
   let session = null; // { serverUrl (origin, no path), token, username }
+  // True when the session came from the fnmusic source mod's saved sign-in (same NAS, same
+  // account) instead of the settings page: the library keeps working when only fnmusic is signed
+  // in, and nothing about it is persisted here.
+  let borrowed = false;
 
   const getSession = () => session;
+
+  // Adopts the fnmusic sign-in lazily, only when this bridge has no session of its own. The
+  // caller (main.cjs) reads the mod's stored config and decrypts it with safeStorage.
+  const adoptBorrowedSession = async () => {
+    if (session || !borrowSession) return session;
+    let candidate = null;
+    try {
+      candidate = borrowSession();
+    } catch (error) {
+      console.warn('[fnos-bridge] could not read the fnmusic sign-in:', error && error.message);
+      return null;
+    }
+    if (!candidate || !candidate.serverUrl || !candidate.token) return null;
+    session = {
+      serverUrl: normalizeServerUrl(candidate.serverUrl),
+      token: candidate.token,
+      username: candidate.username || '',
+    };
+    borrowed = true;
+    ensureMediaInterceptor(session.serverUrl);
+    await injectMediaCookie(session.serverUrl, session.token);
+    return session;
+  };
 
   const normalizeServerUrl = (serverUrl) => {
     let url = String(serverUrl || '').trim().replace(/\/+$/, '');
@@ -213,6 +240,7 @@ function createFnosApiBridge({ fetch = (url, options) => require('electron').net
     const token = result.data && result.data.userToken;
     if (!token) return { ok: false, error: { code: 'bad-response', message: 'no userToken in login response' } };
     session = { serverUrl: base, token, username };
+    borrowed = false;
     ensureMediaInterceptor(base);
     await injectMediaCookie(base, token);
     return { ok: true, data: { user: result.data.user || null, serverUrl: base } };
@@ -223,6 +251,7 @@ function createFnosApiBridge({ fetch = (url, options) => require('electron').net
     const base = normalizeServerUrl(serverUrl);
     if (!base || !token) return { ok: false, error: { code: 'bad-input' } };
     session = { serverUrl: base, token, username: username || '' };
+    borrowed = false;
     ensureMediaInterceptor(base);
     await injectMediaCookie(base, token);
     return { ok: true };
@@ -231,12 +260,14 @@ function createFnosApiBridge({ fetch = (url, options) => require('electron').net
   const clearSession = async () => {
     if (session) await clearMediaCookie(session.serverUrl);
     session = null;
+    borrowed = false;
     return { ok: true };
   };
 
   const getStatus = () => ({
     available: true,
     connected: Boolean(session),
+    borrowed,
     serverUrl: session ? session.serverUrl : null,
     username: session ? session.username : null,
   });
@@ -246,10 +277,15 @@ function createFnosApiBridge({ fetch = (url, options) => require('electron').net
     if (operation === 'login') return login(params);
     if (operation === 'set-session') return setSession(params);
     if (operation === 'clear-session') return clearSession(params);
-    if (operation === 'status') return { ok: true, data: getStatus() };
+    if (operation === 'status') {
+      await adoptBorrowedSession();
+      return { ok: true, data: getStatus() };
+    }
 
     const op = OPERATIONS[operation];
     if (!op) return { ok: false, error: { code: 'unknown-operation', message: operation } };
+    // No session of our own: try the fnmusic sign-in before saying not-connected.
+    if (!session) await adoptBorrowedSession();
     if (!session) return { ok: false, error: { code: 'not-connected' } };
 
     const result = await callApi({

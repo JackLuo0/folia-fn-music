@@ -111,6 +111,15 @@ const BravaisHome: React.FC<LibraryHomeSurfaceProps> = (props) => {
                     onPlaySong={props.onPlaySong}
                     onOpenGridView={onOpenGridView}
                 />
+            ) : isOnlineHomeTab(tab) && online.providerId === 'fnmusic' ? (
+                // 账号登录式飞牛与自建库同源（同一台 NAS、同一份数据）：这一页也用自建库视图，
+                // 「全部歌曲 / 歌手 / 风格 / 最近播放」才不会只出现在另一个页签里。
+                <BravaisHomeFnos
+                    {...common}
+                    meta={groups.find(group => group.key === 'online')?.label ?? tabLabel('fnos')}
+                    overview={homeResources.fnosOverview}
+                    onPlaySong={props.onPlaySong}
+                />
             ) : isOnlineHomeTab(tab) ? (
                 <BravaisHomeOnline {...common} tab={tab} online={online} list={onlineList} account={account} />
             ) : tab === 'local' ? (

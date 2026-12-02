@@ -33,7 +33,7 @@ import { useLibraryHomeOnline } from '../../../core/home/online/useLibraryHomeOn
 import { useLibraryHomeActions } from '../../../core/home/useLibraryHomeActions';
 import { useLibraryHomeDirectory } from '../../../core/home/useLibraryHomeDirectory';
 import { useLibraryHomeListRegistration, useLibraryHomeTabsRegistration } from '../../../core/home/useLibraryHomeSurfaceRegistration';
-import { cycleIndex } from '../../../core/home/homeSources';
+import { cycleIndex, resolveHomeDirectoryKey } from '../../../core/home/homeSources';
 import HomeSearchHistory from './HomeSearchHistory';
 import Grid3DHomeTabs from './Grid3DHomeTabs';
 import HomeNoticePanel from './HomeNoticePanel';
@@ -892,6 +892,31 @@ export const Grid3D: React.FC<Grid3DProps> = (props) => {
                         />
                     )
                 ) : showOnlineList ? (
+                    // 账号登录式飞牛（fnmusic）与自建库是同一台 NAS 的同一份数据：这一页也用自建库视图，
+                    // 否则「全部歌曲 / 歌手 / 风格 / 最近播放」只在另一个页签里，账号页看着像缺功能。
+                    activeProviderId === 'fnmusic' ? (
+                        <div className="w-full h-full flex-1">
+                            <FnosGrid3DView
+                                theme={theme}
+                                isDaylight={isDaylight}
+                                isInteractive={isInteractive}
+                                hasFloatingPlayer={Boolean(currentTrack)}
+                                homeActions={homeActions}
+                                overview={homeResources.fnosOverview}
+                                directoryKey={resolveHomeDirectoryKey({
+                                    tab: 'fnos',
+                                    providerId: activeProviderId,
+                                    localSection: '',
+                                    navidromeSection: '',
+                                    fnosSection: 'albums',
+                                })}
+                                declaredHomeActions={declaredActions}
+                                onOpenSettings={() => onOpenSettings?.('options')}
+                                onOpenGridView={onOpenGridView}
+                                onPlaySong={(song, queue, isFmCall) => onPlaySong(song, queue, isFmCall)}
+                            />
+                        </div>
+                    ) : (
                     <DesktopGrid3DSurface
                         focusMemoryScope={JSON.stringify(['online', activeProviderId, activeUser?.id ?? null, homeViewTab])}
                         title={onlineList.title}
@@ -912,6 +937,7 @@ export const Grid3D: React.FC<Grid3DProps> = (props) => {
                         tabs={onlineTabs}
                         tabsLabel={onlineTabsLabel}
                     />
+                    )
                 ) : homeViewTab === 'local' ? (
                     <div className="w-full h-full flex-1">
                         <LocalGrid3DView

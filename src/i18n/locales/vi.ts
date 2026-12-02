@@ -5741,6 +5741,7 @@ export default {
   },
   "fnos": {
     "title": "fnOS Music",
+    "libraryTab": "Thư viện fnOS",
     "songLoaded": "Đã tải bài hát từ fnOS Music",
     "artists": "fnOS Music · Nghệ sĩ",
     "roam": "Phát ngẫu nhiên",

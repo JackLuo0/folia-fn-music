@@ -5739,6 +5739,7 @@ export default {
   },
   "fnos": {
     "title": "飞牛音乐",
+    "libraryTab": "飞牛音乐库",
     "songLoaded": "飞牛音乐歌曲已加载",
     "artists": "飞牛音乐 · 艺术家",
     "roam": "漫游",

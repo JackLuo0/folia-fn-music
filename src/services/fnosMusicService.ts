@@ -78,9 +78,39 @@ const writeConfig = (config: FnosConfig | null): void => {
 
 // --- enabled flag ---------------------------------------------------------------------------
 
+/**
+ * 借用来的 fnmusic 登录（同一台 NAS、同一账号）。它不在 localStorage 里，但封面与流地址要靠它拼 base，
+ * 所以记住最近一次借用到的会话；自有连接存在时为空。
+ */
+let borrowedSession: FnosConfig | null = null;
+
 const enabledListeners = new Set<() => void>();
 
-export const isFnosEnabled = (): boolean => localStorage.getItem(STORAGE_KEY_ENABLED) === '1';
+/**
+ * 飞牛页签是否显示。
+ * 0.8.2 之前只有连接配置（fnos_music_config_v1），没有独立的启用标记：从旧版升级上来的安装里
+ * enabled 键是空的，若按「必须为 '1'」判定，已经连好的飞牛会整个消失。所以键为空时回落到
+ * 「有没有存过连接配置」，只有用户明确关过（'0'）才算停用。
+ */
+export const isFnosEnabled = (): boolean => {
+    try {
+        const stored = localStorage.getItem(STORAGE_KEY_ENABLED);
+        if (stored === '1') return true;
+        if (stored === '0') return false;
+        return Boolean(localStorage.getItem(STORAGE_KEY_CONFIG));
+    } catch {
+        return false;
+    }
+};
+
+/** 用户在设置里明确关掉过飞牛（与「旧版没写过标记」区分开）。 */
+export const isFnosExplicitlyDisabled = (): boolean => {
+    try {
+        return localStorage.getItem(STORAGE_KEY_ENABLED) === '0';
+    } catch {
+        return false;
+    }
+};
 
 export const setFnosEnabled = (enabled: boolean): void => {
     localStorage.setItem(STORAGE_KEY_ENABLED, enabled ? '1' : '0');
@@ -161,6 +191,7 @@ export const saveFnosToken = async (serverUrl: string, username: string, token: 
 export const clearFnosConfig = async (): Promise<void> => {
     writeConfig(null);
     localStorage.removeItem(STORAGE_KEY_ENABLED);
+    borrowedSession = null;
     await bridgeRequest('clear-session');
 };
 
@@ -176,6 +207,18 @@ const ensureSession = async (): Promise<FnosConfig | null> => {
         username?: string | null;
     }>('status');
     if (config) {
+        // 桥连着的是借用来的 fnmusic 登录（同一台 NAS、同一账号）时，地址以桥为准：自有配置可能是旧地址，
+        // 拿它拼封面/流地址会打空。
+        if (status.ok && status.data.connected && status.data.borrowed && status.data.serverUrl) {
+            borrowedSession = {
+                serverUrl: status.data.serverUrl,
+                username: status.data.username || config.username,
+                passwordHash: '',
+                token: '',
+            };
+            return borrowedSession;
+        }
+        borrowedSession = null;
         if (resultIndicatesConnected(status)) return config;
         if (await loginWithSavedConfig(config)) return config;
         return null;
@@ -183,12 +226,13 @@ const ensureSession = async (): Promise<FnosConfig | null> => {
     // 没有自己的连接：桥可能借用了 fnmusic 音源模组的登录（同一台 NAS、同一个账号）。
     // 这时也要放行，自建库的页签（全部歌曲 / 歌手 / 风格 / 最近播放）才用得上。
     if (status.ok && status.data?.connected && status.data.serverUrl) {
-        return {
+        borrowedSession = {
             serverUrl: status.data.serverUrl,
             username: status.data.username || '',
             passwordHash: '',
             token: '',
         };
+        return borrowedSession;
     }
     return null;
 };
@@ -297,4 +341,5 @@ export const getFnosStreamUrl = (config: FnosConfig, guid: string): string =>
 export const getFnosCoverUrl = (config: FnosConfig, coverId: string, size = 320): string =>
     `${normalizeFnosServerUrl(config.serverUrl)}/music/api/v1/static/cover?coverId=${encodeURIComponent(coverId)}&size=${size}`;
 
-export const fnosMediaConfig = (): FnosConfig | null => readConfig();
+/** 拼封面 / 流地址用的连接信息：自有配置优先，没有时用借用来的 fnmusic 登录。 */
+export const fnosMediaConfig = (): FnosConfig | null => readConfig() ?? borrowedSession;

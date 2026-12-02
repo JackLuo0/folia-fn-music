@@ -20,6 +20,7 @@ import { selectProviderPersonalFm, usePersonalFmModeStore } from '../../../store
 import { getLocalLibraryAvailability } from '../../../services/localLibraryAvailability';
 import { getPersonalFmSelectionLabel } from '../../../services/onlineMusic/fmModes';
 import { isFnosEnabled, subscribeFnosEnabled } from '../../../services/fnosMusicService';
+import { activateFnosForBorrowedSession } from '../../../services/fnosSourceLink';
 import { builtinSourcesSettled } from '../../../services/onlineMusic/sourceReadiness';
 import { useLibraryAccountProviders } from '../account/useLibraryAccount';
 
@@ -113,6 +114,14 @@ export const useLibraryHomeSources = ({
     const localAvailability = getLocalLibraryAvailability();
     // 飞牛页签由连接开关决定（services/fnosMusicService 的 enabled 标志，设置里切换）。
     const fnosEnabled = useSyncExternalStore(subscribeFnosEnabled, isFnosEnabled);
+    // fnmusic（账号登录式飞牛）已登录时，自建库那套页签（全部歌曲 / 歌手 / 风格 / 最近播放）也该能用：
+    // 两套连的是同一台 NAS、同一账号，桥会借用这次登录，不需要用户再去设置页连一遍。
+    const fnmusicSignedIn = providers.some(provider => (
+        provider.providerId === 'fnmusic' && (provider.status === 'authenticated' || Boolean(provider.user))
+    ));
+    useEffect(() => {
+        if (fnmusicSignedIn) activateFnosForBorrowedSession();
+    }, [fnmusicSignedIn]);
     const tabs = useMemo(() => translateHomeTabs(resolveHomeTabs({
         visibility,
         navidromeEnabled,

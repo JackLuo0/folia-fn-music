@@ -131,7 +131,7 @@ export const resolveHomeTabs = ({
     ...(visibility.albums ? [{ key: 'albums' as const, label: { key: 'home.albums' }, disabledReason: resolveOnlineTabUnavailableReason(online, 'albums') }] : []),
     ...(visibility.local ? [{ key: 'local' as const, label: { key: 'localMusic.folder' }, disabledReason: resolveLocalUnavailableReason(localAvailability) }] : []),
     ...(navidromeEnabled ? [{ key: 'navidrome' as const, label: { key: 'navidrome.title', fallback: 'Navidrome' } }] : []),
-    ...(fnosEnabled ? [{ key: 'fnos' as const, label: { key: 'fnos.title', fallback: '飞牛音乐' } }] : []),
+    ...(fnosEnabled ? [{ key: 'fnos' as const, label: { key: 'fnos.libraryTab', fallback: '飞牛音乐库' } }] : []),
 ];
 
 /**

@@ -5,6 +5,7 @@ import type { OnlineProviderId } from '../../../types/onlineMusic';
 import type { LibraryLoginCompletion } from '../../../library/core/account/account.contract';
 import { omni } from '../../../services/onlineMusic/omni';
 import { getFnosAccount, fnosAccountMatches, activateFnosForBorrowedSession } from '../../../services/fnosSourceLink';
+import { useSearchNavigationStore } from '../../../stores/useSearchNavigationStore';
 import { Button } from '../../modal/settings/kit/Button';
 import { TextField } from '../../modal/settings/kit/TextField';
 
@@ -59,7 +60,12 @@ export const FormLogin: React.FC<{
                 return;
             }
             // 登录成功：让飞牛（自建库）页签也出现——桥会借用这次登录，用户不必再连一次。
-            if (providerId === 'fnmusic') activateFnosForBorrowedSession();
+            if (providerId === 'fnmusic') {
+                activateFnosForBorrowedSession();
+                // 直接落到飞牛音乐库：只停在音源页的话，用户看不到「全部歌曲 / 歌手 / 风格 / 最近播放」，
+                // 会以为账号登录这套没有集成能力（两套本来就是同一份 NAS 数据）。
+                useSearchNavigationStore.getState().setHomeViewTab('fnos');
+            }
             // completed / activation-declined：controller 已报完成，登录窗口按结局放动画/关窗。
         } catch (caught) {
             console.warn('[FormLogin] login failed:', caught);

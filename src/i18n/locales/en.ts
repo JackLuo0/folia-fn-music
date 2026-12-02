@@ -5741,6 +5741,7 @@ export default {
   },
   "fnos": {
     "title": "fnOS Music",
+    "libraryTab": "fnOS Library",
     "songLoaded": "fnOS Music song loaded",
     "artists": "fnOS Music · Artists",
     "roam": "Roam",

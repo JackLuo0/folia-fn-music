@@ -1,4 +1,4 @@
-import { getFnosConfig, normalizeFnosServerUrl, setFnosEnabled } from './fnosMusicService';
+import { getFnosConfig, normalizeFnosServerUrl, setFnosEnabled, isFnosExplicitlyDisabled } from './fnosMusicService';
 
 // src/services/fnosSourceLink.ts
 // 飞牛双接入的同源对齐层。两套登录方式各自独立（自有桥在设置页，fnmusic 在登录窗口），但登录后必须指向同一台
@@ -34,11 +34,11 @@ export const fnosAccountMatches = (base: string, username: string): boolean => {
 
 /**
  * fnmusic 登录成功后调用：让飞牛（自建库）页签也出现。
- * 自有桥没有自己的连接时会借用这次登录（同一台 NAS、同一个账号），于是「全部歌曲 / 歌手 / 风格 /
- * 最近播放」这些集成能力不用再单独连一次就能用。自有桥已经连过时不替用户改开关。
+ * 桥会借用这次登录（同一台 NAS、同一个账号），于是「全部歌曲 / 歌手 / 风格 / 最近播放」这些集成能力
+ * 不用再单独连一次就能用。只有用户明确在设置里关掉过飞牛时才不替他打开。
  */
 export const activateFnosForBorrowedSession = (): void => {
-    if (getFnosConfig()) return;
+    if (isFnosExplicitlyDisabled()) return;
     setFnosEnabled(true);
 };
 
